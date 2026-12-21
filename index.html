@@ -14,6 +14,34 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+<div id="inicio" role="img" aria-label="Aula">
+  <svg width="120" height="120" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="116" fill="#fff"/><g fill="none" stroke="#0F766E" stroke-width="44" stroke-linecap="round"><path d="M236 296l-30 30a62 62 0 0 1-88-88l58-58a62 62 0 0 1 88 0"/><path d="M276 216l30-30a62 62 0 0 1 88 88l-58 58a62 62 0 0 1-88 0"/></g></svg>
+  <span class="nombre">Aula</span>
+  <span class="lema">Tu clase en enlaces</span>
+</div>
+<style>
+#inicio { position: fixed; inset: 0; z-index: 100; background: #0F766E; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif; transition: opacity .4s ease; }
+#inicio svg { animation: aparecer .6s ease-out both; filter: drop-shadow(0 10px 24px rgba(0,0,0,.18)); }
+#inicio .nombre { font-size: 40px; font-weight: 800; letter-spacing: -.02em; animation: aparecer .6s .15s ease-out both; }
+#inicio .lema { font-family: Inter, system-ui, sans-serif; font-size: 16px; color: #CCFBF1; animation: aparecer .6s .3s ease-out both; }
+#inicio.fuera { opacity: 0; pointer-events: none; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { #inicio * { animation: none !important; } #inicio { transition: none; } }
+</style>
+<script>
+  // Se muestra una vez por visita: al abrir la app, no al moverse entre pantallas.
+  (function () {
+    var el = document.getElementById('inicio');
+    try { if (sessionStorage.getItem('vioInicio')) { el.remove(); return; } sessionStorage.setItem('vioInicio', '1'); } catch (e) {}
+    var desde = Date.now();
+    function quitar() {
+      setTimeout(function () { el.classList.add('fuera'); setTimeout(function () { el.remove(); }, 450); }, Math.max(0, 1800 - (Date.now() - desde)));
+    }
+    if (document.readyState === 'complete') quitar(); else addEventListener('load', quitar);
+    el.addEventListener('click', function () { el.classList.add('fuera'); setTimeout(function () { el.remove(); }, 450); });
+  })();
+</script>
 <div id="app"></div>
 <script type="module" src="./src/main.js"></script>
 </body>
