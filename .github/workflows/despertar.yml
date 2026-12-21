@@ -1,0 +1,14 @@
+# Supabase pausa los proyectos gratis tras 7 días sin uso.
+# Esto hace una consulta mínima los lunes y jueves para que nunca se pause (por ejemplo, en vacaciones).
+name: Mantener Supabase despierto
+on:
+  schedule:
+    - cron: '17 12 * * 1,4'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS -X POST "${{ vars.VITE_SUPABASE_URL }}/rest/v1/rpc/ping" \
+            -H "apikey: ${{ vars.VITE_SUPABASE_KEY }}" -H "Content-Type: application/json"
