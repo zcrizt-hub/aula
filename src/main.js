@@ -4,7 +4,7 @@ import './estilos.css';
 import { sb, configurado, vaciarCola } from './lib.js';
 import { html, Cargando, Toast } from './ui.js';
 import { CuentaProfe, NuevaClave, InicioProfe, MiClase, NuevaClase, AgregarEnlace, QuienEntrego } from './profe.js';
-import { Bienvenida, Entrar, Espera, MisTareas, Entregar, Comentarios } from './alumno.js';
+import { Bienvenida, Entrar, Espera, MisTareas, MisClasesAlumno, Entregar, Comentarios } from './alumno.js';
 
 function useRuta() {
   const leer = () => {
@@ -65,7 +65,8 @@ function App() {
   if (esAlumno) {
     if (p[0] === 'espera') return html`<${Espera} claseId=${p[1]} />`;
     if (p[0] === 'entregar') return html`<${Entregar} itemId=${p[1]} />`;
-    if (p[0] === 'alumno') return html`<${MisTareas} />`;
+    if (p[0] === 'alumno' && p[1] === 'tareas') return html`<${MisTareas} />`;
+    if (p[0] === 'alumno') return html`<${MisClasesAlumno} />`;
     return redir('/alumno');
   }
 

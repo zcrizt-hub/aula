@@ -151,7 +151,7 @@ await alu.getByRole('button', { name: 'Enviar comentario' }).click();
 await alu.getByText('¿Hay que hacer también la 5?').waitFor();
 
 // 8. Sin internet: entrega guardada y enviada al volver
-await alu.goto(APP + '#/alumno');
+await alu.goto(APP + '#/alumno/tareas');
 await alu.getByText('Ejercicios pág. 34').waitFor();
 await aluCtx.setOffline(true);
 await alu.locator('article', { hasText: 'Ejercicios pág. 34' }).getByRole('link', { name: 'Entregar' }).click();
@@ -183,7 +183,7 @@ const ancho = await profe.locator('.visor img').evaluate((i) => i.naturalWidth);
 console.log('Ancho de la foto guardada:', ancho);
 await foto(profe, 'ver-foto');
 await profe.getByRole('button', { name: 'Cerrar' }).click();
-await profe.goto(APP + '#/profe');
+await profe.goto(APP + '#/profe'); await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
 await profe.locator('a.tarjeta', { hasText: 'Ejercicios pág. 34' }).click();
 await profe.getByRole('link', { name: /^\s*1\s*$/ }).click().catch(async () => { await profe.locator('a[href^="#/c/"]').click(); });
 await profe.getByText('¿Hay que hacer también la 5?').waitFor();
@@ -199,14 +199,35 @@ await profe.evaluate(async (id) => {
   const tok = JSON.parse(localStorage.getItem(k)).access_token;
   await fetch('http://127.0.0.1:54321/rest/v1/items?id=eq.' + id, { method: 'PATCH', headers: { apikey: 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ problema: 'drive_privado', revisado_en: new Date().toISOString() }) });
 }, idRoto);
-await profe.goto(APP + '#/profe');
+await profe.goto(APP + '#/profe'); await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
 await profe.getByText('Un enlace no abre').waitFor();
 await foto(profe, 'mi-clase-enlace-roto');
 await profe.getByRole('link', { name: 'Arreglar' }).click();
 await profe.getByRole('heading', { name: 'Arreglar enlace' }).waitFor();
 await profe.getByText('Abre bien').waitFor();
 await profe.getByRole('button', { name: 'Guardar cambios' }).click();
+await profe.getByText('Cambios guardados').waitFor();
+await profe.getByRole('button', { name: 'Seleccionar' }).waitFor();
 await profe.getByText('Un enlace no abre').waitFor({ state: 'detached' });
+
+// Mis clases (cuadros): crear otra con el botón +
+await profe.evaluate(() => { location.hash = '#/profe'; });
+await profe.getByRole('link', { name: 'Crear una clase nueva' }).click();
+await profe.getByLabel('¿Cómo se llama la clase?').fill('Inglés básico');
+await profe.getByRole('radio', { name: 'Morado' }).click();
+await profe.getByRole('button', { name: 'Crear clase' }).click();
+await profe.getByRole('heading', { name: '¡Clase creada!' }).waitFor();
+await profe.evaluate(() => { location.hash = '#/profe'; });
+await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).waitFor();
+await foto(profe, 'mis-clases-profe');
+await alu.evaluate(() => { location.hash = '#/alumno'; });
+await alu.locator('.cuadro-clase').first().waitFor();
+await foto(alu, 'mis-clases-alumno');
+if (await alu.locator('.boton-mas').count()) throw new Error('El alumno no debe tener botón +');
+await alu.locator('.cuadro-clase').first().click();
+await alu.getByRole('heading', { name: 'Mis tareas' }).waitFor();
+await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
+await profe.getByRole('link', { name: 'Mis clases' }).waitFor();
 
 // Selector de clases
 await profe.getByRole('button', { name: /Cambiar de clase/ }).click();

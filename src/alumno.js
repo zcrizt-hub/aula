@@ -47,7 +47,7 @@ export function Entrar({ codigo: codigoInicial, esProfe }) {
       const [fila] = await q(sb.rpc('pedir_entrar', { p_codigo: codigo, p_nombre: nombre.trim() }));
       localStorage.setItem('miNombre', nombre.trim());
       localStorage.setItem('claseAlumno', fila.clase_id);
-      ir(fila.estado === 'aceptado' ? '/alumno' : '/espera/' + fila.clase_id);
+      ir(fila.estado === 'aceptado' ? '/alumno/tareas' : '/espera/' + fila.clase_id);
     } catch (e2) {
       const m = String(e2.message || e2);
       setErr(/codigo_no_existe/.test(m) ? 'No encontramos esa clase. Revisa el código con tu profe.'
@@ -102,7 +102,7 @@ export function Espera({ claseId }) {
       const { data } = await sb.from('miembros').select('nombre,estado,clases(nombre,color,codigo)').eq('clase_id', claseId).maybeSingle();
       if (!vivo) return;
       if (data) setM(data);
-      if (data?.estado === 'aceptado') { toast('¡Ya estás en la clase!'); ir('/alumno'); }
+      if (data?.estado === 'aceptado') { toast('¡Ya estás en la clase!'); localStorage.setItem('claseAlumno', claseId); ir('/alumno/tareas'); }
     };
     mirar();
     const t = setInterval(() => document.visibilityState === 'visible' && mirar(), 8000);
@@ -128,6 +128,60 @@ export function Espera({ claseId }) {
   </div>`;
 }
 
+
+// ---------------- Mis clases (alumno): cuadros como en Classroom, sin botón para agregar ----------------
+export function MisClasesAlumno() {
+  const enLineaAhora = useEnLinea();
+  const [st, recargar] = useCarga(() => conCache('clasesAlumno', async () => {
+    const membresias = await q(sb.from('miembros').select('clase_id,nombre,estado,clases(id,nombre,color)').neq('estado', 'rechazado').order('creado_en'));
+    const ids = membresias.filter((m) => m.estado === 'aceptado').map((m) => m.clase_id);
+    const [items, entregas] = ids.length ? await Promise.all([
+      q(sb.from('items').select('id,clase_id,vence').eq('tipo', 'tarea').in('clase_id', ids)),
+      q(sb.from('entregas').select('item_id').in('clase_id', ids)),
+    ]) : [[], []];
+    return { membresias: membresias.filter((m) => m.clases), items, entregas };
+  }));
+  if (st.cargando) return html`<${Cargando} />`;
+  if (st.error) return html`<${Fallo} error=${st.error} reintentar=${() => recargar()} />`;
+  const { membresias, items, entregas } = st.datos;
+  if (!membresias.length) { location.replace('#/entrar'); return null; }
+  const hechas = new Set(entregas.map((e) => e.item_id));
+  const abrir = (m) => {
+    if (m.estado === 'pendiente') { ir('/espera/' + m.clase_id); return; }
+    localStorage.setItem('claseAlumno', m.clase_id);
+    ir('/alumno/tareas');
+  };
+  return html`<div class="pantalla">
+    <header class="cab-inicio">
+      <img src="./icono.svg" alt="" width="36" height="36" class="logo-chico" />
+      <h1>Mis clases</h1>
+    </header>
+    ${(!enLineaAhora || st.guardadoEn) && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Puedes abrir tus clases y preparar entregas." />`}
+    <main class="cuerpo cuadros">
+      ${membresias.map((m) => {
+        const k = color(m.clases.color);
+        const pend = items.filter((t) => t.clase_id === m.clase_id && !hechas.has(t.id));
+        const urg = pend.some((t) => urgente(t.vence));
+        return html`<button key=${m.clase_id} class="cuadro-clase" onClick=${() => abrir(m)} aria-label=${`Abrir ${m.clases.nombre}`}>
+          <span class="banda" style=${`background:${k.hex}`}>
+            <span class="nom">${m.clases.nombre}</span>
+            <span class="sub">Como ${m.nombre}</span>
+            <span class="letra" aria-hidden="true">${m.clases.nombre[0]}</span>
+          </span>
+          <span class="pie-cuadro">
+            ${m.estado === 'pendiente'
+              ? html`<span class="estado">Esperando que tu profe te acepte</span>`
+              : pend.length
+                ? html`<span class=${'estado' + (urg ? ' urgente' : '')}>${pend.length} ${pend.length === 1 ? 'tarea por entregar' : 'tareas por entregar'}</span>`
+                : html`<span class="estado ok">${I.ok({ size: 16, stroke: k.hex })} Todo al día</span>`}
+          </span>
+        </button>`;
+      })}
+      <a class="enlace-texto" style="grid-column:1/-1;justify-self:center;display:flex;align-items:center" href="#/entrar">¿Te dieron otro código? Entra aquí</a>
+    </main>
+  </div>`;
+}
+
 // ---------------- Mis tareas ----------------
 async function cargarAlumno() {
   const membresias = await q(sb.from('miembros').select('clase_id,nombre,estado,clases(id,nombre,color)').neq('estado', 'rechazado'));
@@ -144,8 +198,7 @@ async function cargarAlumno() {
 
 export function MisTareas() {
   const enLineaAhora = useEnLinea();
-  const [st, recargar] = useCarga(() => conCache('alumno', cargarAlumno));
-  const [hoja, setHoja] = useState(false);
+  const [st, recargar] = useCarga(() => conCache('alumno:' + (localStorage.getItem('claseAlumno') || ''), cargarAlumno));
   const [cola, setCola] = useState(leerCola());
 
   useEffect(() => {
@@ -188,9 +241,8 @@ export function MisTareas() {
     <header class="cab-alumno">
       <div style="display:flex;flex-direction:column;gap:6px">
         <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#4B5A58">
-          <button class="chip-clase" aria-haspopup="dialog" aria-label=${`Clase ${clase.nombre}. Cambiar de clase`} onClick=${() => setHoja(true)}>
-            <span class="ini" aria-hidden="true">${clase.nombre[0]}</span>${clase.nombre} ${I.abajo({ size: 14, stroke: 'currentColor' })}
-          </button>
+          <a class="volver" style="width:40px;height:40px;margin-left:-10px" aria-label="Volver a mis clases" href="#/alumno">${I.atras()}</a>
+          <span class="chip-clase"><span class="ini" aria-hidden="true">${clase.nombre[0]}</span>${clase.nombre}</span>
           Hola, ${primerNombre(yo.nombre)}
         </span>
         <h1>Mis tareas</h1>
@@ -238,28 +290,6 @@ export function MisTareas() {
         ${I.sig()}
       </a>`)}
     </main>
-    ${hoja && html`<div>
-      <button class="hoja-fondo" aria-label="Cerrar" onClick=${() => setHoja(false)}></button>
-      <section class="hoja" role="dialog" aria-modal="true" aria-label="Tus clases">
-        <span class="asa" aria-hidden="true"></span>
-        <h2>Tus clases</h2>
-        ${membresias.filter((m) => m.clases).map((m) => {
-          const k = color(m.clases.color);
-          const sel = m.clase_id === actual;
-          return html`<button key=${m.clase_id} class="clase-opcion" aria-current=${sel ? 'true' : 'false'}
-            style=${`border-color:${sel ? k.hex : '#E2E8E6'};background:${sel ? k.tint : '#fff'}`}
-            onClick=${() => { setHoja(false); if (m.estado === 'pendiente') { ir('/espera/' + m.clase_id); return; } localStorage.setItem('claseAlumno', m.clase_id); recargar(); }}>
-            <span class="cuadro" aria-hidden="true" style=${`background:${k.hex}`}>${m.clases.nombre[0]}</span>
-            <span style="flex:1;display:flex;flex-direction:column;gap:2px">
-              <span style="font-size:16px;font-weight:700">${m.clases.nombre}</span>
-              <span style="font-size:13px;color:#4B5A58">${m.estado === 'pendiente' ? 'Esperando que tu profe te acepte' : `Como ${m.nombre}`}</span>
-            </span>
-            ${sel && I.ok({ stroke: k.hex })}
-          </button>`;
-        })}
-        <a class="btn punteado" style="margin-top:6px" href="#/entrar" onClick=${() => setHoja(false)}>${I.mas({ size: 20 })} Entrar a otra clase</a>
-      </section>
-    </div>`}
   </div>`;
 }
 
@@ -327,13 +357,13 @@ export function Entregar({ itemId }) {
         <p>${listo === 'enviado'
           ? html`Tu profe de ${clase.nombre} ya puede ver «${item.titulo}».`
           : 'No hay internet ahora. Se enviará sola cuando vuelva la conexión; abre la app de nuevo cuando tengas señal.'}</p>
-        <a class="btn" style="max-width:320px;background:var(--clase)" href="#/alumno">Volver a mis tareas</a>
+        <a class="btn" style="max-width:320px;background:var(--clase)" href="#/alumno/tareas">Volver a mis tareas</a>
       </main>
     </div>`;
   }
 
   return html`<div class="pantalla" style=${estiloClase(clase.color)}>
-    <${Cabecera} titulo="Entregar tarea" volverA="/alumno" />
+    <${Cabecera} titulo="Entregar tarea" volverA="/alumno/tareas" />
     ${(!enLineaAhora || st.guardadoEn) && html`<${SinRed} texto="Prepara tu entrega: se enviará sola cuando vuelva la conexión." />`}
     <main class="cuerpo" style="gap:28px;padding-top:20px">
       <section class="paso">

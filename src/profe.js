@@ -133,18 +133,49 @@ export function NuevaClave() {
   </form>`;
 }
 
-// ---------------- Inicio del profe: lleva a su última clase ----------------
+// ---------------- Mis clases (profe): cuadros como en Classroom, con + en la esquina ----------------
 export function InicioProfe() {
-  const [st] = useCarga(() => conCache('clases', () => q(sb.from('clases').select('id').order('creada_en'))));
-  useEffect(() => {
-    if (!st.datos) return;
-    if (st.datos.length === 0) { ir('/profe/nueva?primera=1'); return; }
-    const ultima = localStorage.getItem('ultimaClase');
-    const id = st.datos.some((c) => c.id === ultima) ? ultima : st.datos[0].id;
-    location.replace('#/profe/c/' + id);
-  }, [st.datos]);
-  if (st.error) return html`<${Fallo} error=${st.error} reintentar=${() => location.reload()} />`;
-  return html`<${Cargando} />`;
+  const enLineaAhora = useEnLinea();
+  const [st, recargar] = useCarga(() => conCache('clases', () =>
+    q(sb.from('clases').select('id,nombre,codigo,color,miembros(estado),items(tipo,problema)').order('creada_en'))));
+  useEffect(() => { if (st.datos && st.datos.length === 0) location.replace('#/profe/nueva?primera=1'); }, [st.datos]);
+  if (st.cargando) return html`<${Cargando} />`;
+  if (st.error) return html`<${Fallo} error=${st.error} reintentar=${() => recargar()} />`;
+  const clases = st.datos;
+  const offline = !!st.guardadoEn || !enLineaAhora;
+  const salir = async () => { await sb.auth.signOut(); localStorage.clear(); ir('/'); };
+  return html`<div class="pantalla">
+    <header class="cab-inicio">
+      <img src="./icono.svg" alt="" width="36" height="36" class="logo-chico" />
+      <h1>Mis clases</h1>
+      ${offline
+        ? html`<button class="boton-mas" disabled aria-label="Crear clase: necesitas internet">${I.mas({ size: 26 })}</button>`
+        : html`<a class="boton-mas" href="#/profe/nueva" aria-label="Crear una clase nueva" title="Crear una clase nueva">${I.mas({ size: 26 })}</a>`}
+    </header>
+    ${offline && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Para crear clases, espera a tener conexión." />`}
+    <main class="cuerpo cuadros">
+      ${clases.map((c) => {
+        const k = color(c.color);
+        const alumnos = (c.miembros || []).filter((m) => m.estado === 'aceptado').length;
+        const pendientes = (c.miembros || []).filter((m) => m.estado === 'pendiente').length;
+        const tareas = (c.items || []).filter((i) => i.tipo === 'tarea').length;
+        const rotos = (c.items || []).filter((i) => i.problema).length;
+        return html`<a key=${c.id} class="cuadro-clase" href=${'#/profe/c/' + c.id}>
+          <span class="banda" style=${`background:${k.hex}`}>
+            <span class="nom">${c.nombre}</span>
+            <span class="sub">Código ${c.codigo}</span>
+            <span class="letra" aria-hidden="true">${c.nombre[0]}</span>
+          </span>
+          <span class="pie-cuadro">
+            <span class="estado">${alumnos} ${alumnos === 1 ? 'alumno' : 'alumnos'} · ${tareas} ${tareas === 1 ? 'tarea' : 'tareas'}</span>
+            ${pendientes > 0 && html`<span class="estado urgente">${pendientes === 1 ? '1 quiere entrar' : `${pendientes} quieren entrar`}</span>`}
+            ${rotos > 0 && html`<span class="estado urgente">${rotos === 1 ? '1 enlace no abre' : `${rotos} enlaces no abren`}</span>`}
+          </span>
+        </a>`;
+      })}
+      <button class="enlace-texto" style="grid-column:1/-1;justify-self:center;color:#4B5A58" onClick=${salir}>Cerrar sesión</button>
+    </main>
+  </div>`;
 }
 
 // ---------------- Mi clase ----------------
@@ -266,6 +297,7 @@ export function MiClase({ id }) {
 
   return html`<div class="pantalla" style=${estiloClase(clase.color)}>
     <header class="cab-clase">
+      <a class="volver-clases" href="#/profe">${I.atras({ size: 18 })} Mis clases</a>
       <h1><button class="selector" aria-haspopup="dialog" aria-label=${`Cambiar de clase. Clase actual: ${clase.nombre}`} onClick=${() => setHoja(true)}>
         <span class="pre">Mi clase${clases.length > 1 ? ` · ${clases.length} clases` : ''}</span>
         <span style="display:flex;align-items:center;gap:6px">
