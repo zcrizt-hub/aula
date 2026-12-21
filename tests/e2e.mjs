@@ -212,8 +212,28 @@ await profe.getByText('Un enlace no abre').waitFor({ state: 'detached' });
 await profe.getByRole('button', { name: /Cambiar de clase/ }).click();
 await foto(profe, 'hoja-clases');
 
-// Profe sin internet
 await profe.keyboard.press('Escape');
+await profe.getByRole('dialog').waitFor({ state: 'detached' });
+
+// Seleccionar y eliminar una tarea ya entregada (con foto)
+await profe.getByRole('button', { name: 'Seleccionar' }).click();
+await profe.getByRole('checkbox', { name: /Problemas de repaso/ }).click();
+await foto(profe, 'seleccionar-para-eliminar');
+await profe.getByRole('button', { name: 'Eliminar (1)' }).click();
+await profe.getByText(/También se borra/).waitFor();
+await foto(profe, 'confirmar-eliminar');
+await profe.getByRole('button', { name: 'Sí, eliminar' }).click();
+await profe.getByText('Actividad eliminada').waitFor();
+await profe.locator('a.tarjeta', { hasText: 'Problemas de repaso' }).waitFor({ state: 'detached' });
+const quedan = await profe.evaluate(async () => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  const tok = JSON.parse(localStorage.getItem(k)).access_token;
+  const r = await fetch('http://127.0.0.1:54321/storage/v1/object/list/entregas', { method: 'POST', headers: { apikey: 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix: location.hash.split('/')[3] + '/', limit: 100 }) });
+  return (await r.json()).length;
+});
+console.log('Carpetas de fotos que quedan en la clase:', quedan);
+
+// Profe sin internet
 await profeCtx.setOffline(true);
 
 await profe.waitForTimeout(1500);

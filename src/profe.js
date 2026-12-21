@@ -10,6 +10,41 @@ const textoProblema = { drive_privado: 'Drive privado · tus alumnos no lo puede
 const mensajeCodigo = (c) =>
   `Entra a mi clase «${c.nombre}». Abre este enlace y escribe tu nombre: ${enlaceApp()}#/entrar?codigo=${c.codigo}\n(Código: ${c.codigo})`;
 
+// Borra tareas o materiales y también las fotos de sus entregas, para liberar espacio.
+export async function eliminarItems(ids) {
+  const fotos = await q(sb.from('entregas').select('foto_path').in('item_id', ids).not('foto_path', 'is', null));
+  const rutas = fotos.map((f) => f.foto_path);
+  for (let i = 0; i < rutas.length; i += 100) {
+    const { error } = await sb.storage.from('entregas').remove(rutas.slice(i, i + 100));
+    if (error) throw error;
+  }
+  await q(sb.from('items').delete().in('id', ids));
+  return rutas.length;
+}
+
+function ConfirmarEliminar({ items, porItem, cancelar, confirmar, ocupado }) {
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && !ocupado && cancelar();
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [ocupado]);
+  const entregas = items.reduce((n, i) => n + (porItem[i.id] || 0), 0);
+  const uno = items.length === 1;
+  return html`<div>
+    <button class="hoja-fondo" aria-label="Cancelar" onClick=${() => !ocupado && cancelar()}></button>
+    <section class="hoja dialogo" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
+      <h2 id="conf-t">${uno ? `¿Eliminar «${items[0].titulo}»?` : `¿Eliminar ${items.length} actividades?`}</h2>
+      ${!uno && html`<ul class="conf-lista">${items.slice(0, 5).map((i) => html`<li key=${i.id}>${i.titulo}</li>`)}${items.length > 5 && html`<li>y ${items.length - 5} más</li>`}</ul>`}
+      <p id="conf-d" class="ayuda" style="margin:0 4px;font-size:15px">
+        ${entregas === 1 ? 'También se borra la entrega que ya hizo un alumno, con su foto y los comentarios. ' : entregas > 1 ? `También se borran las ${entregas} entregas de tus alumnos, con sus fotos y los comentarios. ` : 'También se borran sus comentarios. '}
+        Tus alumnos ya no ${uno ? 'la' : 'las'} verán. Esto no se puede deshacer.
+      </p>
+      <button class="btn urgente" style="margin-top:8px" disabled=${ocupado} onClick=${confirmar}>${ocupado ? 'Eliminando…' : 'Sí, eliminar'}</button>
+      <button class="btn secundario" disabled=${ocupado} onClick=${cancelar}>Cancelar</button>
+    </section>
+  </div>`;
+}
+
 // ---------------- Cuenta del profe ----------------
 export function CuentaProfe() {
   const [modo, setModo] = useState('crear'); // crear | entrar | olvido
@@ -129,6 +164,10 @@ export function MiClase({ id }) {
   const [hoja, setHoja] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [ocultos, setOcultos] = useState([]);
+  const [seleccionando, setSeleccionando] = useState(false);
+  const [elegidos, setElegidos] = useState([]);
+  const [confirmar, setConfirmar] = useState(false);
+  const [borrando, setBorrando] = useState(false);
   const revisados = useRef(false);
 
   useEffect(() => { localStorage.setItem('ultimaClase', id); revisados.current = false; }, [id]);
@@ -184,11 +223,37 @@ export function MiClase({ id }) {
     recargar(true);
   };
 
+  const alternar = (iid) => setElegidos((e) => (e.includes(iid) ? e.filter((x) => x !== iid) : [...e, iid]));
+  const salirSeleccion = () => { setSeleccionando(false); setElegidos([]); setConfirmar(false); };
+  const borrar = async () => {
+    setBorrando(true);
+    try {
+      await eliminarItems(elegidos);
+      toast(elegidos.length === 1 ? 'Actividad eliminada' : `${elegidos.length} actividades eliminadas`);
+      salirSeleccion();
+      recargar(true);
+    } catch (e) {
+      toast('No se pudo eliminar. Revisa tu conexión.');
+    } finally { setBorrando(false); }
+  };
+
   const tarjeta = (i) => {
     const esTarea = i.tipo === 'tarea';
+    const todos = esTarea && aceptados.length > 0 && (porItem[i.id] || 0) >= aceptados.length;
     const meta = i.problema
       ? html`<span class="meta urgente">${textoProblema[i.problema]}</span>`
-      : html`<span class="meta">${esTarea ? `${textoVence(i.vence)} · ${porItem[i.id] || 0} de ${aceptados.length} entregaron` : `${i.fuente || fuenteDe(i.url)} · ${diaCorto(i.creado_en)}`}</span>`;
+      : html`<span class="meta">${esTarea ? (todos ? `${textoVence(i.vence)} · todos entregaron` : `${textoVence(i.vence)} · ${porItem[i.id] || 0} de ${aceptados.length} entregaron`) : `${i.fuente || fuenteDe(i.url)} · ${diaCorto(i.creado_en)}`}</span>`;
+    if (seleccionando) {
+      const sel = elegidos.includes(i.id);
+      return html`<button key=${i.id} class=${'tarjeta' + (sel ? ' elegida' : '')} role="checkbox" aria-checked=${sel ? 'true' : 'false'} onClick=${() => alternar(i.id)}>
+        <span class="casilla" aria-hidden="true">${sel && I.ok({ size: 16, stroke: '#fff' })}</span>
+        <div class="info">
+          <span class=${'etiqueta ' + i.tipo}>${esTarea ? 'Tarea' : 'Material'}</span>
+          <span class="titulo">${i.titulo}</span>
+          ${meta}
+        </div>
+      </button>`;
+    }
     return html`<a key=${i.id} class=${'tarjeta' + (i.problema ? ' roto' : '')} href=${esTarea ? `#/profe/t/${i.id}` : `#/profe/c/${id}/enlace/${i.id}`}>
       <div class="info">
         <span class=${'etiqueta ' + i.tipo}>${esTarea ? 'Tarea' : 'Material'}</span>
@@ -246,6 +311,15 @@ export function MiClase({ id }) {
         ${aceptados.length > 0 && html`<span>${aceptados.length} ${aceptados.length === 1 ? 'alumno' : 'alumnos'} en la clase</span>`}
       </div>`}
 
+      ${items.length > 0 && !offline && html`<div class="barra-lista">
+        <span class="ayuda">${seleccionando ? (elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'elegida' : 'elegidas'}` : 'Toca las que quieres eliminar') : `${items.length} ${items.length === 1 ? 'actividad' : 'actividades'}`}</span>
+        ${seleccionando
+          ? html`<span style="display:flex;gap:6px">
+              <button class="btn-chico borde" onClick=${() => setElegidos(elegidos.length === items.length ? [] : items.map((i) => i.id))}>${elegidos.length === items.length ? 'Ninguna' : 'Todas'}</button>
+              <button class="btn-chico borde" onClick=${salirSeleccion}>Listo</button>
+            </span>`
+          : html`<button class="btn-chico borde" onClick=${() => setSeleccionando(true)}>Seleccionar</button>`}
+      </div>`}
       ${semana.length > 0 && html`<h2 class="seccion-titulo">Esta semana</h2>`}
       ${semana.map(tarjeta)}
       ${antes.length > 0 && html`<h2 class="seccion-titulo">Antes</h2>`}
@@ -253,11 +327,14 @@ export function MiClase({ id }) {
     </main>
 
     <footer class="pie">
-      ${offline
+      ${seleccionando
+        ? html`<button class="btn urgente" disabled=${!elegidos.length} onClick=${() => setConfirmar(true)}>${elegidos.length ? `Eliminar (${elegidos.length})` : 'Elige qué eliminar'}</button>`
+        : offline
         ? html`<button class="btn" disabled>Agregar enlace: necesitas internet</button>`
         : html`<a class="btn" href=${`#/profe/c/${id}/enlace`}>${I.mas()} Agregar enlace</a>`}
     </footer>
 
+    ${confirmar && html`<${ConfirmarEliminar} items=${items.filter((i) => elegidos.includes(i.id))} porItem=${porItem} ocupado=${borrando} cancelar=${() => setConfirmar(false)} confirmar=${borrar} />`}
     ${hoja && html`<${HojaClases} clases=${clases} actual=${clase} cerrar=${() => setHoja(false)} cambiarColor=${cambiarColor} alumnos=${aceptados.length} />`}
   </div>`;
 }
@@ -453,8 +530,7 @@ export function AgregarEnlace({ claseId, itemId }) {
   };
   const quitar = async () => {
     if (!confirmarQuitar) { setConfirmarQuitar(true); return; }
-    const { error } = await sb.from('items').delete().eq('id', itemId);
-    if (error) { toast('No se pudo quitar'); return; }
+    try { await eliminarItems([itemId]); } catch { toast('No se pudo quitar'); return; }
     toast('Quitado de la clase');
     ir('/profe/c/' + claseId);
   };
@@ -541,7 +617,7 @@ export function AgregarEnlace({ claseId, itemId }) {
         </div>`}
       </section>
 
-      ${editando && html`<button class="enlace-texto peligro" style="align-self:center" onClick=${quitar}>${confirmarQuitar ? '¿Seguro? Toca otra vez para quitarlo' : 'Quitar de la clase'}</button>`}
+      ${editando && html`<button class="enlace-texto peligro" style="align-self:center" onClick=${quitar}>${confirmarQuitar ? '¿Seguro? Se borran también las entregas. Toca otra vez' : 'Eliminar de la clase'}</button>`}
     </main>
     <footer class="pie">
       ${!enLineaAhora
