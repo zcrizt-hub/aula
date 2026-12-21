@@ -10,7 +10,7 @@ import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLi
 export function Bienvenida() {
   return html`<div class="pantalla">
     <main class="centro" style="gap:24px">
-      <span class="icono-grande" aria-hidden="true">${I.libro({ stroke: '#0F766E' })}</span>
+      <img class="logo" src="./icono.svg" alt="" width="88" height="88" />
       <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
         <h1>Crea tu primera clase</h1>
         <p>Gratis y sin subir archivos: compartes enlaces de YouTube, Drive o cualquier página. Listo en un minuto.</p>
@@ -66,7 +66,7 @@ export function Entrar({ codigo: codigoInicial, esProfe }) {
   return html`<form class="pantalla" onSubmit=${pedir}>
     <main style="flex:1;display:flex;flex-direction:column;gap:24px;padding:40px 20px 24px">
       <div style="display:flex;flex-direction:column;gap:10px">
-        <span class="icono-grande" style="width:64px;height:64px;border-radius:20px" aria-hidden="true">${I.libro({ size: 32, stroke: '#0F766E' })}</span>
+        <img class="logo" src="./icono.svg" alt="" width="64" height="64" />
         <h1 style="margin:0;font-family:var(--titulo);font-size:30px;font-weight:800;letter-spacing:-.02em">Entra a tu clase</h1>
         <p style="margin:0;font-size:16px;line-height:1.5;color:#4B5A58">Solo necesitas el código que te dio tu profe y tu nombre. Sin correo ni contraseña.</p>
       </div>
@@ -204,7 +204,7 @@ export function MisTareas() {
       </div>`}
     </header>
     ${offline && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Puedes preparar tu entrega: se enviará sola cuando vuelva la conexión." />`}
-    <main class="cuerpo">
+    <main class="cuerpo lista">
       ${items.length === 0 && html`<div class="vacio"><strong>Todavía no hay nada</strong><span>Cuando tu profe publique tareas o material, aparecerán aquí.</span></div>`}
       ${porEntregar.length > 0 && html`<h2 class="seccion-titulo">Por entregar</h2>`}
       ${porEntregar.map((t) => {

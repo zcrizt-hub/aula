@@ -8,7 +8,7 @@ const APP = process.env.APP || 'http://127.0.0.1:5173/';
 const OUT = process.env.OUT || '/tmp/capturas';
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const movil = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es' };
+const movil = process.env.ANCHO ? { viewport: { width: +process.env.ANCHO, height: +(process.env.ALTO || 800) }, locale: 'es' } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es' };
 let n = 0;
 const foto = async (page, nombre) => page.screenshot({ path: `${OUT}/${String(++n).padStart(2, '0')}-${nombre}.png` });
 const errores = [];

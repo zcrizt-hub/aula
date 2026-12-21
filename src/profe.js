@@ -219,7 +219,7 @@ export function MiClase({ id }) {
 
     ${offline && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Para agregar enlaces o aceptar alumnos, espera a tener conexión." />`}
 
-    <main class="cuerpo">
+    <main class="cuerpo lista">
       ${!offline && rotos.length > 0 && html`<div role="alert" class="aviso-urgente">
         ${I.roto({ size: 24 })}
         <div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0">
