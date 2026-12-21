@@ -1,6 +1,5 @@
 # Publica la app en GitHub Pages cada vez que cambia la rama main.
-# Necesita dos variables del repositorio (Settings › Secrets and variables › Actions › Variables):
-#   VITE_SUPABASE_URL y VITE_SUPABASE_KEY (la clave "publishable", que es pública).
+# Solo hay que activar una vez: Settings › Pages › Source: GitHub Actions.
 name: Publicar
 on:
   push:
@@ -26,10 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+      - run: npm run build   # usa .env.production (URL y clave publicable, que son públicas)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

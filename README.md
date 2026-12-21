@@ -35,9 +35,8 @@ El material se comparte como enlaces (YouTube, Drive, cualquier página), así c
 7. **Authentication › URL Configuration**: pon la dirección de la app en **Site URL** (paso 2).
 
 ### 2. Publicar
-1. En el repositorio de GitHub: **Settings › Secrets and variables › Actions › Variables**, crea
-   `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY` con los dos valores de arriba.
-2. **Settings › Pages › Source: GitHub Actions**.
+1. Pon la Project URL y la Publishable key en `.env.production` (son públicas: la seguridad está en las políticas RLS).
+2. En GitHub: **Settings › Pages › Source: GitHub Actions**.
 3. Cada push a `main` publica la app en `https://<usuario>.github.io/<repo>/`.
 
 ## Desarrollo local
