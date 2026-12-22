@@ -4,7 +4,10 @@ import {
   urlValida, normalizarUrl, comprimirFoto, aDataUrl, kb, encolar, leerCola, vaciarCola, enviarEntrega,
   esErrorDeRed, enLinea, leerCache,
 } from './lib.js';
-import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga } from './ui.js';
+import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga, DetalleActividad } from './ui.js';
+
+const fuenteItem = (i) => (i.url ? i.fuente || fuenteDe(i.url) : i.foto_path ? 'Foto' : 'Texto');
+export const Privacidad = () => html`<p class="privacidad">Solo guardamos tu nombre y lo que entregas. Tus fotos las ve solo tu profe y se borran cuando borra la tarea o la clase.</p>`;
 
 // ---------------- Bienvenida (primera vez) ----------------
 export function Bienvenida() {
@@ -13,16 +16,17 @@ export function Bienvenida() {
       <img class="logo" src="./icono.svg" alt="" width="88" height="88" />
       <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
         <h1>Crea tu primera clase</h1>
-        <p>Gratis y sin subir archivos: compartes enlaces de YouTube, Drive o cualquier página. Listo en un minuto.</p>
+        <p>Gratis y sin perder nada en el grupo de WhatsApp: publicas la tarea una vez y ves quién entregó.</p>
       </div>
       <ol class="pasos-lista" aria-label="Cómo funciona">
-        ${[['Ponle nombre y color', 'Por ejemplo, «Inglés básico»'], ['Comparte el código', 'Por WhatsApp. Tus alumnos no necesitan correo'], ['Agrega Material y Tareas', 'Pegas un enlace y ves quién entregó']]
+        ${[['Ponle nombre y color', 'Por ejemplo, «Inglés básico»'], ['Comparte el código', 'Por WhatsApp. Tus alumnos no necesitan correo'], ['Publica tareas y material', 'Un texto, una foto de la pizarra o un enlace']]
           .map(([t, d], i) => html`<li key=${i}><span class="num" aria-hidden="true">${i + 1}</span><span><span class="t">${t}</span><span class="d">${d}</span></span></li>`)}
       </ol>
       <div style="width:100%;display:flex;flex-direction:column;gap:8px">
         <a class="btn" href="#/profe/cuenta">Crear mi primera clase</a>
         <a class="btn secundario" href="#/entrar">Soy alumno: entrar con código</a>
       </div>
+      <${Privacidad} />
     </main>
   </div>`;
 }
@@ -47,7 +51,9 @@ export function Entrar({ codigo: codigoInicial, esProfe }) {
       const [fila] = await q(sb.rpc('pedir_entrar', { p_codigo: codigo, p_nombre: nombre.trim() }));
       localStorage.setItem('miNombre', nombre.trim());
       localStorage.setItem('claseAlumno', fila.clase_id);
-      ir(fila.estado === 'aceptado' ? '/alumno/tareas' : '/espera/' + fila.clase_id);
+      const despues = sessionStorage.getItem('despues');
+      if (fila.estado === 'aceptado') sessionStorage.removeItem('despues');
+      ir(fila.estado === 'aceptado' ? (despues || '/alumno/tareas') : '/espera/' + fila.clase_id);
     } catch (e2) {
       const m = String(e2.message || e2);
       setErr(/codigo_no_existe/.test(m) ? 'No encontramos esa clase. Revisa el código con tu profe.'
@@ -88,6 +94,7 @@ export function Entrar({ codigo: codigoInicial, esProfe }) {
       <button class="btn" type="submit" disabled=${!puede || ocupado || !enLineaAhora}>
         ${!enLineaAhora ? 'Necesitas internet para entrar' : ocupado ? 'Enviando…' : 'Pedir entrar'}
       </button>
+      <${Privacidad} />
       <a class="enlace-texto" style="align-self:center;display:flex;align-items:center" href="#/">Soy profe</a>
     </main>
   </form>`;
@@ -102,7 +109,11 @@ export function Espera({ claseId }) {
       const { data } = await sb.from('miembros').select('nombre,estado,clases(nombre,color,codigo)').eq('clase_id', claseId).maybeSingle();
       if (!vivo) return;
       if (data) setM(data);
-      if (data?.estado === 'aceptado') { toast('¡Ya estás en la clase!'); localStorage.setItem('claseAlumno', claseId); ir('/alumno/tareas'); }
+      if (data?.estado === 'aceptado') {
+        toast('¡Ya estás en la clase!'); localStorage.setItem('claseAlumno', claseId);
+        const despues = sessionStorage.getItem('despues'); sessionStorage.removeItem('despues');
+        ir(despues || '/alumno/tareas');
+      }
     };
     mirar();
     const t = setInterval(() => document.visibilityState === 'visible' && mirar(), 8000);
@@ -191,7 +202,7 @@ async function cargarAlumno() {
   if (!actual) return { membresias, aceptadas, actual: null, items: [], entregas: [] };
   const [items, entregas] = await Promise.all([
     q(sb.from('items').select('*').eq('clase_id', actual).order('vence', { ascending: true, nullsFirst: false }).order('creado_en', { ascending: false })),
-    q(sb.from('entregas').select('item_id,tipo,entregada_en').eq('clase_id', actual)),
+    q(sb.from('entregas').select('item_id,tipo,entregada_en,revisada_en').eq('clase_id', actual)),
   ]);
   return { membresias, aceptadas, actual, items, entregas };
 }
@@ -233,7 +244,9 @@ export function MisTareas() {
   const pct = tareas.length ? Math.round((hechas.length / tareas.length) * 100) : 0;
   const animo = !tareas.length ? '' : hechas.length === tareas.length ? '¡Todo al día!' : pct >= 50 ? '¡Vas bien!' : '¡Tú puedes!';
 
-  const abrir = (i) => offline
+  const abrir = (i) => !i.url || i.descripcion || i.foto_path
+    ? html`<a class="btn-chico borde" href=${(i.tipo === 'tarea' ? '#/entregar/' : '#/material/') + i.id}>Ver</a>`
+    : offline
     ? html`<button class="btn-chico borde" disabled>Abrir: sin internet</button>`
     : html`<a class="btn-chico borde" href=${i.url} target="_blank" rel="noopener">${I.abrir()} Abrir</a>`;
 
@@ -266,7 +279,7 @@ export function MisTareas() {
           <div style="display:flex;flex-direction:column;gap:4px">
             <span style=${`font-size:13px;font-weight:600;color:${u ? '#C2410C' : '#4B5A58'}`}>${textoVence(t.vence)}</span>
             <span style="font-size:17px;font-weight:700;overflow-wrap:anywhere">${t.titulo}</span>
-            <span style="font-size:13px;color:#4B5A58">${t.fuente || fuenteDe(t.url)}</span>
+            <span style="font-size:13px;color:#4B5A58">${fuenteItem(t)}</span>
             ${guardada && html`<span style="font-size:13px;color:#334155;font-weight:600">Entrega guardada: se enviará al volver la conexión</span>`}
           </div>
           <div class="dos">
@@ -277,7 +290,7 @@ export function MisTareas() {
       })}
       ${materiales.length > 0 && html`<h2 class="seccion-titulo">Material</h2>`}
       ${materiales.map((m) => html`<div key=${m.id} class="tarjeta">
-        <div class="info"><span class="titulo">${m.titulo}</span><span class="meta">${m.fuente || fuenteDe(m.url)} · ${diaCorto(m.creado_en)}</span></div>
+        <div class="info"><span class="titulo">${m.titulo}</span><span class="meta">${fuenteItem(m)} · ${diaCorto(m.creado_en)}</span></div>
         ${abrir(m)}
       </div>`)}
       ${hechas.length > 0 && html`<h2 class="seccion-titulo">Entregadas</h2>`}
@@ -287,6 +300,7 @@ export function MisTareas() {
           <span style="font-size:15px;font-weight:600">${t.titulo}</span>
           <span style="font-size:13px;color:#4B5A58">Entregado ${cuando(entregado[t.id].entregada_en)}</span>
         </span>
+        ${entregado[t.id].revisada_en && html`<span class="sello-revisado">Revisado</span>`}
         ${I.sig()}
       </a>`)}
     </main>
@@ -306,7 +320,7 @@ export function Entregar({ itemId }) {
   const [st] = useCarga(() => conCache('entregar:' + itemId, async () => {
     const item = await q(sb.from('items').select('*, clases(nombre,color)').eq('id', itemId).single());
     const [{ data: mia }, coment] = await Promise.all([
-      sb.from('entregas').select('tipo,url,entregada_en').eq('item_id', itemId).maybeSingle(),
+      sb.from('entregas').select('tipo,url,entregada_en,revisada_en').eq('item_id', itemId).maybeSingle(),
       sb.from('comentarios').select('id', { count: 'exact', head: true }).eq('item_id', itemId),
     ]);
     return { item, mia, comentarios: coment.count || 0 };
@@ -368,17 +382,17 @@ export function Entregar({ itemId }) {
     <main class="cuerpo" style="gap:28px;padding-top:20px">
       <section class="paso">
         <div class="paso-cab"><span class="num" style="background:var(--clase)" aria-hidden="true">1</span><h2>Mira la tarea</h2></div>
-        <div class="tarjeta">
+        <div class="tarjeta" style="flex-direction:column;align-items:stretch">
           <div class="info">
             <span class="titulo" style="font-size:17px">${item.titulo}</span>
             <span class=${'meta' + (urgente(item.vence) ? ' urgente' : '')}>${textoVence(item.vence)}</span>
           </div>
-          ${enLineaAhora ? html`<a class="btn-chico borde" href=${item.url} target="_blank" rel="noopener">${I.abrir()} Abrir</a>` : html`<button class="btn-chico borde" disabled>Sin internet</button>`}
+          <${DetalleActividad} item=${item} sinRed=${!enLineaAhora} />
         </div>
         <a class="enlace-texto" style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding:0 4px" href=${'#/c/' + item.id}>
           ${I.chat()} ${comentarios ? `${comentarios} ${comentarios === 1 ? 'comentario' : 'comentarios'} · ` : ''}¿Tienes una duda?
         </a>
-        ${mia && html`<div class="aviso-ok"><span class="d">Ya entregaste ${cuando(mia.entregada_en)} (${mia.tipo === 'foto' ? 'foto' : 'enlace'}). Si entregas otra vez, se reemplaza.</span></div>`}
+        ${mia && html`<div class="aviso-ok"><span class="d">Ya entregaste ${cuando(mia.entregada_en)} (${mia.tipo === 'foto' ? 'foto' : 'enlace'}).${mia.revisada_en ? ' Tu profe ya la revisó.' : ''} Si entregas otra vez, se reemplaza.</span></div>`}
       </section>
 
       <section class="paso">
@@ -478,5 +492,21 @@ export function Comentarios({ itemId, esProfe }) {
         <button class="enviar" type="submit" aria-label="Enviar comentario" disabled=${!texto.trim() || ocupado || !enLineaAhora}>${I.enviar()}</button>
       </div>
     </form>
+  </div>`;
+}
+
+// ---------------- Ver material (texto, foto de la pizarra o enlace) ----------------
+export function VerMaterial({ itemId }) {
+  const enLineaAhora = useEnLinea();
+  const [st] = useCarga(() => conCache('material:' + itemId, () => q(sb.from('items').select('*, clases(nombre,color)').eq('id', itemId).single())), [itemId]);
+  if (st.cargando) return html`<${Cargando} />`;
+  if (st.error) return html`<${Fallo} error=${st.error} />`;
+  const item = st.datos;
+  return html`<div class="pantalla" style=${estiloClase(item.clases?.color)}>
+    <${Cabecera} pre=${`Material · ${item.clases?.nombre || ''}`} titulo=${item.titulo} volverA="/alumno/tareas" />
+    <main class="cuerpo" style="gap:16px;padding-top:20px">
+      <span class="ayuda">Publicado ${diaCorto(item.creado_en)}</span>
+      <${DetalleActividad} item=${item} sinRed=${!enLineaAhora} />
+    </main>
   </div>`;
 }

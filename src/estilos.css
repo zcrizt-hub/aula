@@ -280,6 +280,29 @@ main.cuerpo.cuadros { display: grid; grid-template-columns: minmax(0, 1fr); gap:
   .cab-inicio { padding-left: max(24px, calc((100% - 860px) / 2)); padding-right: max(24px, calc((100% - 860px) / 2)); }
   main.cuerpo.cuadros { max-width: 860px; }
   .cab-clase { flex-wrap: wrap; }
-  .cab-clase .volver-clases { flex-basis: 100%; }
+  .cab-clase .fila-arriba { flex-basis: 100%; }
 }
 @media (min-width: 1100px) { main.cuerpo.cuadros { max-width: 960px; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---- Actividades con texto/foto, revisado, limpieza ---- */
+.cab-clase .fila-arriba { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cab-clase .fila-arriba .volver-clases { margin: -8px -6px -6px -6px; }
+.aviso-suave { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 14px; background: var(--blanco); border: 1px dashed var(--borde-fuerte); }
+.aviso-suave .t { font-size: 15px; font-weight: 700; }
+.aviso-suave .d { font-size: 13px; color: var(--suave); line-height: 1.4; }
+.por-revisar { color: var(--principal-oscuro); font-weight: 700; }
+.opcional { font-weight: 400; color: var(--suave); font-size: 14px; }
+.entrada.area { height: auto; min-height: 96px; padding: 12px 14px; font-size: 16px; line-height: 1.45; resize: vertical; font-family: inherit; }
+.detalle { display: flex; flex-direction: column; gap: 10px; }
+.detalle .enlace-actividad { align-self: flex-start; }
+.instrucciones { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.foto-material { display: block; padding: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: var(--fondo); cursor: zoom-in; max-width: 480px; }
+.foto-material img { display: block; width: 100%; max-height: 340px; object-fit: cover; }
+.foto-material.vacia { padding: 20px; font-size: 14px; color: var(--suave); text-align: center; cursor: default; }
+.acciones-tarea { display: flex; flex-wrap: wrap; gap: 8px; }
+.acciones-tarea .btn-chico { display: inline-flex; align-items: center; gap: 6px; }
+.revisado { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--borde-fuerte); background: var(--blanco); color: var(--suave); font-size: 14px; font-weight: 600; }
+.revisado.si { background: var(--principal); border-color: var(--principal); color: #fff; }
+.sello-revisado { font-size: 12px; font-weight: 700; color: var(--principal-oscuro); background: var(--principal-tinte); padding: 4px 8px; border-radius: 999px; }
+.privacidad { margin: 0; font-size: 13px; line-height: 1.45; color: var(--suave); text-align: center; max-width: 360px; align-self: center; }
+button.volver-clases { border: 1px solid var(--borde); background: var(--blanco); cursor: pointer; padding: 0 10px; }

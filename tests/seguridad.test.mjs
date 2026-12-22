@@ -99,3 +99,45 @@ test('flujo completo con permisos', async () => {
   const anonimo = nuevo();
   assert.equal((await anonimo.from('clases').select()).data?.length ?? 0, 0);
 });
+
+test('actividades sin enlace, fotos de material y revisado', async () => {
+  const sufijo = Date.now();
+  const profe = nuevo();
+  ok(await profe.auth.signUp({ email: `p2${sufijo}@ejemplo.com`, password: 'clave-segura-123' }));
+  const clase = ok(await profe.rpc('crear_clase', { p_nombre: 'Lenguaje' }));
+  const item = ok(await profe.from('items').insert({ clase_id: clase.id, tipo: 'tarea', titulo: 'Pág. 34', descripcion: 'Ejercicios 1 al 5', vence: '2026-12-30' }).select().single());
+  assert.equal(item.url, null);
+  const ruta = `${clase.id}/${item.id}.jpg`;
+  ok(await profe.storage.from('material').upload(ruta, jpeg, { contentType: 'image/jpeg' }));
+  ok(await profe.from('items').update({ foto_path: ruta }).eq('id', item.id));
+
+  const ana = nuevo(); ok(await ana.auth.signInAnonymously());
+  ok(await ana.rpc('pedir_entrar', { p_codigo: clase.codigo, p_nombre: 'Ana' }));
+  // Pendiente: no ve la foto del material
+  assert.ok((await ana.storage.from('material').download(ruta)).error);
+  const aid = (await ana.auth.getUser()).data.user.id;
+  ok(await profe.from('miembros').update({ estado: 'aceptado' }).eq('alumno_id', aid));
+  ok(await ana.storage.from('material').download(ruta));
+  assert.ok((await ana.storage.from('material').upload(`${clase.id}/x.jpg`, jpeg, { contentType: 'image/jpeg' })).error, 'alumno no sube material');
+
+  ok(await ana.from('entregas').insert({ item_id: item.id, clase_id: clase.id, alumno_id: aid, tipo: 'enlace', url: 'https://docs.google.com/a' }));
+  // El alumno no puede marcarse revisado
+  assert.ok((await ana.rpc('marcar_revisada', { p_item: item.id, p_alumnos: [aid] })).error);
+  // El profe marca revisado sin cambiar la entrega
+  assert.equal(ok(await profe.rpc('marcar_revisada', { p_item: item.id, p_alumnos: [aid] })), 1);
+  let e = ok(await ana.from('entregas').select().single());
+  assert.ok(e.revisada_en); assert.equal(e.url, 'https://docs.google.com/a');
+  // Si el alumno entrega de nuevo, se quita el revisado
+  ok(await ana.from('entregas').upsert({ item_id: item.id, clase_id: clase.id, alumno_id: aid, tipo: 'enlace', url: 'https://docs.google.com/b' }));
+  e = ok(await ana.from('entregas').select().single());
+  assert.equal(e.revisada_en, null);
+
+  // Otro profe no puede marcar
+  const otro = nuevo(); ok(await otro.auth.signUp({ email: `p3${sufijo}@ejemplo.com`, password: 'clave-segura-123' }));
+  assert.ok((await otro.rpc('marcar_revisada', { p_item: item.id, p_alumnos: [aid] })).error);
+
+  // El profe puede borrar la clase entera
+  ok(await profe.storage.from('material').remove([ruta]));
+  ok(await profe.from('clases').delete().eq('id', clase.id));
+  assert.equal(ok(await ana.from('items').select()).length, 0);
+});

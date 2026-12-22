@@ -3,8 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import './estilos.css';
 import { sb, configurado, vaciarCola } from './lib.js';
 import { html, Cargando, Toast } from './ui.js';
-import { CuentaProfe, NuevaClave, InicioProfe, MiClase, NuevaClase, AgregarEnlace, QuienEntrego } from './profe.js';
-import { Bienvenida, Entrar, Espera, MisTareas, MisClasesAlumno, Entregar, Comentarios } from './alumno.js';
+import { CuentaProfe, NuevaClave, InicioProfe, MiClase, NuevaClase, EditarActividad, QuienEntrego } from './profe.js';
+import { Bienvenida, Entrar, Espera, MisTareas, MisClasesAlumno, Entregar, Comentarios, VerMaterial } from './alumno.js';
 
 function useRuta() {
   const leer = () => {
@@ -53,10 +53,13 @@ function App() {
     if (!esProfe) return redir('/profe/cuenta');
     if (!p[1]) return html`<${InicioProfe} />`;
     if (p[1] === 'nueva') return html`<${NuevaClase} primera=${params.get('primera') === '1'} />`;
-    if (p[1] === 'c' && p[3] === 'enlace') return html`<${AgregarEnlace} key=${p[2] + (p[4] || '')} claseId=${p[2]} itemId=${p[4]} />`;
+    if (p[1] === 'c' && p[3] === 'actividad') return html`<${EditarActividad} key=${p[2] + (p[4] || '')} claseId=${p[2]} itemId=${p[4]} />`;
     if (p[1] === 'c') return html`<${MiClase} key=${p[2]} id=${p[2]} />`;
     if (p[1] === 't') return html`<${QuienEntrego} itemId=${p[2]} />`;
   }
+
+  // Enlace directo desde WhatsApp: #/ver/<actividad>?c=<código>
+  if (p[0] === 'ver') return html`<${Ver} key=${p[1]} itemId=${p[1]} codigo=${params.get('c')} esProfe=${esProfe} esAlumno=${esAlumno} />`;
 
   // Comentarios (profe o alumno)
   if (p[0] === 'c' && user) return html`<${Comentarios} itemId=${p[1]} esProfe=${esProfe} />`;
@@ -65,6 +68,7 @@ function App() {
   if (esAlumno) {
     if (p[0] === 'espera') return html`<${Espera} claseId=${p[1]} />`;
     if (p[0] === 'entregar') return html`<${Entregar} itemId=${p[1]} />`;
+    if (p[0] === 'material') return html`<${VerMaterial} itemId=${p[1]} />`;
     if (p[0] === 'alumno' && p[1] === 'tareas') return html`<${MisTareas} />`;
     if (p[0] === 'alumno') return html`<${MisClasesAlumno} />`;
     return redir('/alumno');
@@ -73,6 +77,32 @@ function App() {
   if (esProfe) return redir('/profe');
   if (p[0]) return redir('/');
   return html`<${Bienvenida} />`;
+}
+
+// Decide a dónde llevar a quien abre el enlace de una actividad
+function Ver({ itemId, codigo, esProfe, esAlumno }) {
+  useEffect(() => {
+    if (!esProfe && !esAlumno) {
+      sessionStorage.setItem('despues', '/ver/' + itemId);
+      location.replace('#/entrar' + (codigo ? '?codigo=' + encodeURIComponent(codigo) : ''));
+      return;
+    }
+    sb.from('items').select('id,tipo,clase_id').eq('id', itemId).maybeSingle().then(({ data }) => {
+      if (esProfe) {
+        location.replace(!data ? '#/profe' : data.tipo === 'tarea' ? '#/profe/t/' + data.id : `#/profe/c/${data.clase_id}/actividad/${data.id}`);
+        return;
+      }
+      if (!data) {
+        // Aún no está en esa clase (o la actividad se borró): que pida entrar
+        sessionStorage.setItem('despues', '/ver/' + itemId);
+        location.replace(codigo ? '#/entrar?codigo=' + encodeURIComponent(codigo) : '#/alumno');
+        return;
+      }
+      localStorage.setItem('claseAlumno', data.clase_id);
+      location.replace((data.tipo === 'tarea' ? '#/entregar/' : '#/material/') + data.id);
+    });
+  }, [itemId]);
+  return html`<${Cargando} />`;
 }
 
 function SinConfigurar() {

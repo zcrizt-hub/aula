@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
-import { atras, color, horaGuardado } from './lib.js';
+import { atras, color, horaGuardado, sb, fuenteDe } from './lib.js';
 
 export const html = htm.bind(h);
 
@@ -26,6 +26,7 @@ export const I = {
   libro: (o) => svg(html`<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>`, { size: 44, ...o }),
   whatsapp: (o) => svg(html`<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>`, { size: 22, ...o }),
   lapiz: (o) => svg(html`<path d="M4 20h4L19 9l-4-4L4 16z"/>`, { size: 20, ...o }),
+  ajustes: (o) => svg(html`<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>`, { size: 18, ...o }),
   chat: (o) => svg(html`<path d="M4 5h16v11H9l-5 4z"/>`, { size: 18, ...o }),
 };
 
@@ -109,4 +110,42 @@ export function useCarga(fn, deps = []) {
     return () => { document.removeEventListener('visibilitychange', vis); removeEventListener('online', vis); };
   }, deps);
   return [st, cargar];
+}
+
+// Foto de una actividad (bucket privado "material"); se pide un enlace firmado por 1 hora.
+const fotosFirmadas = {};
+export function FotoMaterial({ ruta, titulo, sinRed }) {
+  const [url, setUrl] = useState(fotosFirmadas[ruta]?.url || null);
+  const [grande, setGrande] = useState(false);
+  const [fallo, setFallo] = useState(false);
+  useEffect(() => {
+    const c = fotosFirmadas[ruta];
+    if (c && Date.now() - c.t < 50 * 60000) { setUrl(c.url); return; }
+    if (sinRed) return;
+    sb.storage.from('material').createSignedUrl(ruta, 3600).then(({ data, error }) => {
+      if (error || !data) { setFallo(true); return; }
+      fotosFirmadas[ruta] = { url: data.signedUrl, t: Date.now() };
+      setUrl(data.signedUrl);
+    });
+  }, [ruta]);
+  if (!url) return html`<div class="foto-material vacia">${fallo ? 'No se pudo cargar la foto' : sinRed ? 'La foto se ve con internet' : 'Cargando foto…'}</div>`;
+  return html`<button class="foto-material" aria-label="Ver foto en grande" onClick=${() => setGrande(true)}>
+      <img src=${url} alt=${`Foto: ${titulo}`} loading="lazy" />
+    </button>
+    ${grande && html`<div class="visor" role="dialog" aria-modal="true" aria-label=${`Foto: ${titulo}`}>
+      <div class="barra"><span style="font-weight:600">${titulo}</span><button class="btn-chico borde" onClick=${() => setGrande(false)}>Cerrar</button></div>
+      <img src=${url} alt=${`Foto: ${titulo}`} />
+    </div>`}`;
+}
+
+// Contenido de una actividad: instrucciones, foto y enlace (lo usan profe y alumnos)
+export function DetalleActividad({ item, sinRed }) {
+  return html`<div class="detalle">
+    ${item.descripcion && html`<p class="instrucciones">${item.descripcion}</p>`}
+    ${item.foto_path && html`<${FotoMaterial} ruta=${item.foto_path} titulo=${item.titulo} sinRed=${sinRed} />`}
+    ${item.url && (sinRed
+      ? html`<button class="btn-chico borde" disabled>Abrir enlace: sin internet</button>`
+      : html`<a class="btn-chico borde enlace-actividad" href=${item.url} target="_blank" rel="noopener">${I.abrir()} Abrir ${item.fuente || fuenteDe(item.url)}</a>`)}
+    ${!item.descripcion && !item.foto_path && !item.url && html`<span class="ayuda">Sin más detalles.</span>`}
+  </div>`;
 }

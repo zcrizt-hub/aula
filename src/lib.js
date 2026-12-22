@@ -236,3 +236,11 @@ export async function copiar(texto) {
   }
 }
 export const whatsapp = (texto) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
+
+// Enlace directo a una actividad, para pegar en el grupo de WhatsApp
+export const enlaceActividad = (item, clase) => `${enlaceApp()}#/ver/${item.id}?c=${clase.codigo}`;
+export function mensajeAviso(item, clase) {
+  const que = item.tipo === 'tarea' ? `Nueva tarea en ${clase.nombre}` : `Nuevo material en ${clase.nombre}`;
+  const fecha = item.tipo === 'tarea' && item.vence ? `\n${textoVence(item.vence)}.` : '';
+  return `📌 ${que}: «${item.titulo}»${fecha}\nÁbrela aquí: ${enlaceActividad(item, clase)}`;
+}

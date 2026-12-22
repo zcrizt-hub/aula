@@ -90,49 +90,84 @@ await alu.getByRole('heading', { name: 'Mis tareas' }).waitFor({ timeout: 15000 
 await foto(alu, 'mis-tareas-vacia');
 
 // 5. Profe agrega un Drive privado (bloquea publicar), lo arregla y publica tarea
-await profe.getByRole('link', { name: 'Agregar enlace' }).click();
-await profe.getByLabel('YouTube, Drive o cualquier página').fill('https://drive.google.com/file/d/privado');
+const png = await profe.evaluate(async () => {
+  const c = document.createElement('canvas'); c.width = 2000; c.height = 1500;
+  const g = c.getContext('2d'); for (let i = 0; i < 60; i++) { g.fillStyle = `hsl(${i * 6},60%,${30 + (i % 5) * 10}%)`; g.fillRect((i * 97) % 2000, (i * 53) % 1500, 300, 200); }
+  g.fillStyle = '#000'; g.font = '120px sans-serif'; g.fillText('Página 34', 300, 700);
+  return c.toDataURL('image/jpeg', 0.95);
+});
+writeFileSync('/tmp/foto-prueba.jpg', Buffer.from(png.split(',')[1], 'base64'));
+const nueva = async () => { await profe.getByRole('link', { name: 'Nueva actividad' }).click(); await profe.getByRole('heading', { name: 'Nueva actividad' }).waitFor(); };
+const publicada = async () => {
+  await profe.getByRole('heading', { name: '¡Publicada!' }).waitFor();
+  const href = await profe.getByRole('link', { name: 'Avisar al grupo' }).getAttribute('href');
+  await profe.getByRole('link', { name: 'Volver a la clase' }).click();
+  return decodeURIComponent(href);
+};
+await nueva();
+await profe.getByRole('button', { name: /^Enlace/ }).click();
+await profe.getByLabel('Enlace', { exact: true }).fill('https://drive.google.com/file/d/privado');
 await profe.getByText('Este Drive es privado').waitFor();
 await foto(profe, 'agregar-drive-privado');
-await profe.getByLabel('YouTube, Drive o cualquier página').fill('https://drive.google.com/file/d/publico');
+await profe.getByLabel('Enlace', { exact: true }).fill('https://drive.google.com/file/d/publico');
 await profe.getByText('Abre bien').waitFor();
-await profe.getByLabel('Nombre (así lo verán tus alumnos)').fill('Problemas de repaso');
+await profe.getByLabel('Título').fill('Problemas de repaso');
 await profe.getByRole('button', { name: 'Mañana' }).click();
 await foto(profe, 'agregar-tarea');
 await profe.getByRole('button', { name: 'Publicar tarea' }).click();
+const aviso = await publicada();
+console.log('Aviso de WhatsApp:', aviso.replace('https://wa.me/?text=', ''));
+if (!/#\/ver\/[0-9a-f-]{36}\?c=/.test(aviso)) throw new Error('El aviso no trae enlace directo');
 await profe.getByText('Problemas de repaso').waitFor();
 
 // Material de YouTube
-await profe.getByRole('link', { name: 'Agregar enlace' }).click();
-await profe.getByLabel('YouTube, Drive o cualquier página').fill('youtu.be/fracciones');
+await nueva();
+await profe.getByRole('button', { name: /^Enlace/ }).click();
+await profe.getByLabel('Enlace', { exact: true }).fill('youtu.be/fracciones');
 await profe.getByText('Abre bien').waitFor();
 await profe.getByRole('radio', { name: /Material/ }).click();
 await profe.getByRole('button', { name: 'Publicar material' }).click();
+await publicada();
 await profe.getByText('Fracciones equivalentes').waitFor();
 
 // Tarea que queda con enlace roto
-await profe.getByRole('link', { name: 'Agregar enlace' }).click();
-await profe.getByLabel('YouTube, Drive o cualquier página').fill('https://ejemplo.com/pagina34');
+await nueva();
+await profe.getByRole('button', { name: /^Enlace/ }).click();
+await profe.getByLabel('Enlace', { exact: true }).fill('https://ejemplo.com/pagina34');
 await profe.getByText('Abre bien').waitFor();
-await profe.getByLabel('Nombre (así lo verán tus alumnos)').fill('Ejercicios pág. 34');
+await profe.getByLabel('Título').fill('Ejercicios pág. 34');
 await profe.getByRole('button', { name: 'Publicar tarea' }).click();
+await publicada();
 await profe.getByText('Ejercicios pág. 34').waitFor();
+
+// Tarea sin enlace: texto y foto de la pizarra
+await nueva();
+await profe.getByLabel('Título').fill('Copiar la pizarra');
+await profe.getByLabel(/Instrucciones/).fill('Copien en el cuaderno lo de la pizarra y resuelvan los 3 problemas.');
+await profe.locator('input[type=file]').setInputFiles('/tmp/foto-prueba.jpg');
+await profe.getByText('Foto lista').waitFor();
+await profe.getByRole('button', { name: 'En 1 semana' }).click();
+await foto(profe, 'nueva-actividad-texto-foto');
+await profe.getByRole('button', { name: 'Publicar tarea' }).click();
+await profe.getByRole('heading', { name: '¡Publicada!' }).waitFor();
+await foto(profe, 'publicada-avisar');
+const avisoPizarra = await publicada();
+await profe.getByText('Copiar la pizarra').waitFor();
 await foto(profe, 'mi-clase-con-items');
 
+// La alumna abre el enlace directo del aviso de WhatsApp
+await alu.goto(avisoPizarra.match(/https?:\/\/\S+#\/ver\/\S+/)[0]);
+await alu.getByRole('heading', { name: 'Entregar tarea' }).waitFor();
+await alu.getByText('Copien en el cuaderno').waitFor();
+await alu.waitForFunction(() => document.querySelector('.foto-material img')?.naturalWidth > 0, null, { timeout: 15000 });
+await foto(alu, 'entregar-tarea-con-foto-del-profe');
+
 // 6. Alumna ve y entrega con foto
-await alu.reload();
+await alu.evaluate(() => { location.hash = '#/alumno/tareas'; });
 await alu.getByText('Problemas de repaso').waitFor();
 await foto(alu, 'mis-tareas');
 await alu.locator('article', { hasText: 'Problemas de repaso' }).getByRole('link', { name: 'Entregar' }).click();
 await alu.getByRole('heading', { name: 'Entregar tarea' }).waitFor();
-// Foto de prueba de 2000x1500
-const png = await alu.evaluate(async () => {
-  const c = document.createElement('canvas'); c.width = 2000; c.height = 1500;
-  const g = c.getContext('2d'); for (let i = 0; i < 60; i++) { g.fillStyle = `hsl(${i * 6},60%,${30 + (i % 5) * 10}%)`; g.fillRect((i * 97) % 2000, (i * 53) % 1500, 300, 200); }
-  g.fillStyle = '#000'; g.font = '120px sans-serif'; g.fillText('Tarea de Lucía', 300, 700);
-  return c.toDataURL('image/jpeg', 0.95);
-});
-writeFileSync('/tmp/foto-prueba.jpg', Buffer.from(png.split(',')[1], 'base64'));
 await alu.locator('input[type=file]').setInputFiles('/tmp/foto-prueba.jpg');
 await alu.getByText('Foto lista').waitFor();
 const tam = await alu.locator('.foto-prev .ayuda').textContent();
@@ -165,7 +200,7 @@ await alu.getByText('Sin internet', { exact: true }).waitFor();
 await foto(alu, 'mis-tareas-sin-internet');
 await aluCtx.setOffline(false);
 await alu.getByText('Tu entrega guardada se envió').waitFor({ timeout: 15000 });
-await alu.getByText('2 de 2').waitFor({ timeout: 10000 });
+await alu.getByText('2 de 3').waitFor({ timeout: 10000 });
 await foto(alu, 'mis-tareas-al-dia');
 
 // 9. Profe: quién entregó, ver foto, comentarios, enlace roto y arreglar
@@ -176,6 +211,9 @@ await profe.getByRole('tab', { name: /Faltan/ }).waitFor();
 await foto(profe, 'quien-entrego-faltan');
 await profe.getByRole('tab', { name: /Entregaron/ }).click();
 await foto(profe, 'quien-entrego');
+await profe.getByRole('button', { name: 'Marcar como revisado: Lucía Rojas' }).click();
+await profe.getByRole('button', { name: 'Revisado: Lucía Rojas' }).waitFor();
+await foto(profe, 'quien-entrego-revisado');
 await profe.getByRole('button', { name: 'Ver entrega de Lucía Rojas' }).click();
 await profe.locator('.visor img').waitFor();
 await profe.waitForFunction(() => document.querySelector('.visor img')?.naturalWidth > 0);
@@ -185,7 +223,7 @@ await foto(profe, 'ver-foto');
 await profe.getByRole('button', { name: 'Cerrar' }).click();
 await profe.goto(APP + '#/profe'); await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
 await profe.locator('a.tarjeta', { hasText: 'Ejercicios pág. 34' }).click();
-await profe.getByRole('link', { name: /^\s*1\s*$/ }).click().catch(async () => { await profe.locator('a[href^="#/c/"]').click(); });
+await profe.locator('a[href^="#/c/"]').click();
 await profe.getByText('¿Hay que hacer también la 5?').waitFor();
 await profe.getByLabel('Escribe un comentario').fill('Sí, la 5 también.');
 await profe.getByRole('button', { name: 'Enviar comentario' }).click();
@@ -203,10 +241,12 @@ await profe.goto(APP + '#/profe'); await profe.locator('.cuadro-clase', { hasTex
 await profe.getByText('Un enlace no abre').waitFor();
 await foto(profe, 'mi-clase-enlace-roto');
 await profe.getByRole('link', { name: 'Arreglar' }).click();
-await profe.getByRole('heading', { name: 'Arreglar enlace' }).waitFor();
+await profe.getByRole('heading', { name: 'Editar actividad' }).waitFor();
 await profe.getByText('Abre bien').waitFor();
 await profe.getByRole('button', { name: 'Guardar cambios' }).click();
 await profe.getByText('Cambios guardados').waitFor();
+await profe.getByRole('tab', { name: /Faltan/ }).waitFor();
+await profe.getByRole('button', { name: 'Volver a la clase' }).click();
 await profe.getByRole('button', { name: 'Seleccionar' }).waitFor();
 await profe.getByText('Un enlace no abre').waitFor({ state: 'detached' });
 
@@ -229,9 +269,14 @@ await alu.getByRole('heading', { name: 'Mis tareas' }).waitFor();
 await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
 await profe.getByRole('link', { name: 'Mis clases' }).waitFor();
 
-// Selector de clases
-await profe.getByRole('button', { name: /Cambiar de clase/ }).click();
-await foto(profe, 'hoja-clases');
+// La alumna ve que su entrega fue revisada
+await alu.evaluate(() => { location.hash = '#/alumno/tareas'; });
+await alu.locator('.hecha', { hasText: 'Problemas de repaso' }).getByText('Revisado').waitFor({ timeout: 10000 });
+await foto(alu, 'mis-tareas-revisado');
+
+// Ajustes de la clase
+await profe.getByRole('button', { name: 'Ajustes' }).click();
+await foto(profe, 'ajustes-clase');
 
 await profe.keyboard.press('Escape');
 await profe.getByRole('dialog').waitFor({ state: 'detached' });
@@ -253,6 +298,34 @@ const quedan = await profe.evaluate(async () => {
   return (await r.json()).length;
 });
 console.log('Carpetas de fotos que quedan en la clase:', quedan);
+
+// Limpieza: una tarea vencida hace más de 3 semanas
+await profe.evaluate(async () => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  const tok = JSON.parse(localStorage.getItem(k)).access_token;
+  const clase = location.hash.split('/')[3];
+  await fetch('http://127.0.0.1:54321/rest/v1/items', { method: 'POST', headers: { apikey: 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ clase_id: clase, tipo: 'tarea', titulo: 'Tarea de noviembre', descripcion: 'Vieja', vence: '2026-11-01' }) });
+});
+await profe.reload();
+await profe.getByText('1 actividad vieja').waitFor();
+await foto(profe, 'limpiar-viejas');
+await profe.getByRole('button', { name: 'Limpiar' }).click();
+await profe.getByRole('button', { name: 'Eliminar (1)' }).click();
+await profe.getByRole('button', { name: 'Sí, eliminar' }).click();
+await profe.getByText('Actividad eliminada').waitFor();
+await profe.locator('a.tarjeta', { hasText: 'Tarea de noviembre' }).waitFor({ state: 'detached' });
+
+// Eliminar una clase entera (fin de curso)
+await profe.evaluate(() => { location.hash = '#/profe'; });
+await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).click();
+await profe.getByRole('button', { name: 'Ajustes' }).click();
+await profe.getByRole('button', { name: 'Eliminar esta clase' }).click();
+await foto(profe, 'confirmar-eliminar-clase');
+await profe.getByRole('button', { name: 'Sí, eliminar la clase' }).click();
+await profe.getByText('Clase «Inglés básico» eliminada').waitFor();
+await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).waitFor({ state: 'detached' });
+await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
+await profe.getByRole('button', { name: 'Seleccionar' }).waitFor();
 
 // Profe sin internet
 await profeCtx.setOffline(true);
