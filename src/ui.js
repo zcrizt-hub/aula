@@ -27,6 +27,8 @@ export const I = {
   whatsapp: (o) => svg(html`<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>`, { size: 22, ...o }),
   lapiz: (o) => svg(html`<path d="M4 20h4L19 9l-4-4L4 16z"/>`, { size: 20, ...o }),
   ajustes: (o) => svg(html`<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>`, { size: 18, ...o }),
+  puntos: (o) => html`<svg width=${o?.size || 24} height=${o?.size || 24} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>`,
+  buscar: (o) => svg(html`<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>`, { size: 20, ...o }),
   chat: (o) => svg(html`<path d="M4 5h16v11H9l-5 4z"/>`, { size: 18, ...o }),
 };
 
@@ -148,4 +150,17 @@ export function DetalleActividad({ item, sinRed }) {
       : html`<a class="btn-chico borde enlace-actividad" href=${item.url} target="_blank" rel="noopener">${I.abrir()} Abrir ${item.fuente || fuenteDe(item.url)}</a>`)}
     ${!item.descripcion && !item.foto_path && !item.url && html`<span class="ayuda">Sin más detalles.</span>`}
   </div>`;
+}
+
+// Buscador de clases por nombre
+export const coincide = (nombre, texto) => {
+  const n = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return n(nombre).includes(n(texto).trim());
+};
+export function Buscador({ valor, cambiar }) {
+  return html`<label class="buscador">
+    ${I.buscar()}
+    <span class="solo-lector">Buscar clase</span>
+    <input type="search" placeholder="Buscar clase por nombre" value=${valor} onInput=${(e) => cambiar(e.target.value)} autocomplete="off" />
+  </label>`;
 }

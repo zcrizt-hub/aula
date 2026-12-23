@@ -4,7 +4,7 @@ import {
   urlValida, normalizarUrl, comprimirFoto, aDataUrl, kb, encolar, leerCola, vaciarCola, enviarEntrega,
   esErrorDeRed, enLinea, leerCache,
 } from './lib.js';
-import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga, DetalleActividad } from './ui.js';
+import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga, DetalleActividad, Buscador, coincide } from './ui.js';
 
 const fuenteItem = (i) => (i.url ? i.fuente || fuenteDe(i.url) : i.foto_path ? 'Foto' : 'Texto');
 export const Privacidad = () => html`<p class="privacidad">Solo guardamos tu nombre y lo que entregas. Tus fotos las ve solo tu profe y se borran cuando borra la tarea o la clase.</p>`;
@@ -152,9 +152,11 @@ export function MisClasesAlumno() {
     ]) : [[], []];
     return { membresias: membresias.filter((m) => m.clases), items, entregas };
   }));
+  const [busca, setBusca] = useState('');
   if (st.cargando) return html`<${Cargando} />`;
   if (st.error) return html`<${Fallo} error=${st.error} reintentar=${() => recargar()} />`;
   const { membresias, items, entregas } = st.datos;
+  const visibles = membresias.filter((m) => coincide(m.clases.nombre, busca));
   if (!membresias.length) { location.replace('#/entrar'); return null; }
   const hechas = new Set(entregas.map((e) => e.item_id));
   const abrir = (m) => {
@@ -169,7 +171,9 @@ export function MisClasesAlumno() {
     </header>
     ${(!enLineaAhora || st.guardadoEn) && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Puedes abrir tus clases y preparar entregas." />`}
     <main class="cuerpo cuadros">
-      ${membresias.map((m) => {
+      <${Buscador} valor=${busca} cambiar=${setBusca} />
+      ${visibles.length === 0 && html`<p class="sin-resultados">No hay clases con «${busca}».</p>`}
+      ${visibles.map((m) => {
         const k = color(m.clases.color);
         const pend = items.filter((t) => t.clase_id === m.clase_id && !hechas.has(t.id));
         const urg = pend.some((t) => urgente(t.vence));

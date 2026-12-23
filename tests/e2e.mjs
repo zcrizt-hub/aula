@@ -260,6 +260,11 @@ await profe.getByRole('heading', { name: '¡Clase creada!' }).waitFor();
 await profe.evaluate(() => { location.hash = '#/profe'; });
 await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).waitFor();
 await foto(profe, 'mis-clases-profe');
+await profe.getByPlaceholder('Buscar clase por nombre').fill('ingles');
+await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).waitFor({ state: 'detached' });
+await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).waitFor();
+await foto(profe, 'buscar-clase');
+await profe.getByPlaceholder('Buscar clase por nombre').fill('');
 await alu.evaluate(() => { location.hash = '#/alumno'; });
 await alu.locator('.cuadro-clase').first().waitFor();
 await foto(alu, 'mis-clases-alumno');
@@ -275,7 +280,7 @@ await alu.locator('.hecha', { hasText: 'Problemas de repaso' }).getByText('Revis
 await foto(alu, 'mis-tareas-revisado');
 
 // Ajustes de la clase
-await profe.getByRole('button', { name: 'Ajustes' }).click();
+await profe.getByRole('button', { name: 'Ajustes de la clase' }).click();
 await foto(profe, 'ajustes-clase');
 
 await profe.keyboard.press('Escape');
@@ -318,7 +323,7 @@ await profe.locator('a.tarjeta', { hasText: 'Tarea de noviembre' }).waitFor({ st
 // Eliminar una clase entera (fin de curso)
 await profe.evaluate(() => { location.hash = '#/profe'; });
 await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).click();
-await profe.getByRole('button', { name: 'Ajustes' }).click();
+await profe.getByRole('button', { name: 'Ajustes de la clase' }).click();
 await profe.getByRole('button', { name: 'Eliminar esta clase' }).click();
 await foto(profe, 'confirmar-eliminar-clase');
 await profe.getByRole('button', { name: 'Sí, eliminar la clase' }).click();

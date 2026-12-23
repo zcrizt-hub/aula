@@ -4,7 +4,7 @@ import {
   copiar, whatsapp, enlaceApp, fuenteDe, urlValida, normalizarUrl, revisarEnlace,
   sumarDias, proximoViernes, hoyISO, diasHasta, enLinea, comprimirFoto, kb, enlaceActividad, mensajeAviso,
 } from './lib.js';
-import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga, DetalleActividad } from './ui.js';
+import { html, I, Cabecera, SinRed, Cargando, Fallo, estiloClase, toast, useEnLinea, useCarga, DetalleActividad, Buscador, coincide } from './ui.js';
 
 const textoProblema = { drive_privado: 'Drive privado · tus alumnos no lo pueden abrir', no_abre: 'No abre · revisa el enlace' };
 const mensajeCodigo = (c) =>
@@ -161,10 +161,11 @@ export function InicioProfe() {
   const enLineaAhora = useEnLinea();
   const [st, recargar] = useCarga(() => conCache('clases', () =>
     q(sb.from('clases').select('id,nombre,codigo,color,miembros(estado),items(tipo,problema)').order('creada_en'))));
+  const [busca, setBusca] = useState('');
   useEffect(() => { if (st.datos && st.datos.length === 0) location.replace('#/profe/nueva?primera=1'); }, [st.datos]);
   if (st.cargando) return html`<${Cargando} />`;
   if (st.error) return html`<${Fallo} error=${st.error} reintentar=${() => recargar()} />`;
-  const clases = st.datos;
+  const clases = st.datos.filter((c) => coincide(c.nombre, busca));
   const offline = !!st.guardadoEn || !enLineaAhora;
   const salir = async () => { await sb.auth.signOut(); localStorage.clear(); ir('/'); };
   return html`<div class="pantalla">
@@ -177,6 +178,8 @@ export function InicioProfe() {
     </header>
     ${offline && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Para crear clases, espera a tener conexión." />`}
     <main class="cuerpo cuadros">
+      <${Buscador} valor=${busca} cambiar=${setBusca} />
+      ${clases.length === 0 && html`<p class="sin-resultados">No hay clases con «${busca}».</p>`}
       ${clases.map((c) => {
         const k = color(c.color);
         const alumnos = (c.miembros || []).filter((m) => m.estado === 'aceptado').length;
@@ -329,7 +332,7 @@ export function MiClase({ id }) {
     <header class="cab-clase">
       <div class="fila-arriba">
         <a class="volver-clases" href="#/profe">${I.atras({ size: 18 })} Mis clases</a>
-        <button class="volver-clases" onClick=${() => setHoja(true)} aria-haspopup="dialog">${I.ajustes({ size: 18 })} Ajustes</button>
+        <button class="boton-puntos" onClick=${() => setHoja(true)} aria-haspopup="dialog" aria-label="Ajustes de la clase" title="Ajustes de la clase">${I.puntos()}</button>
       </div>
       <h1 class="nombre-clase">${clase.nombre}</h1>
       <button class="codigo-btn" aria-label=${`Copiar código de clase ${clase.codigo}`} onClick=${copiarCodigo}>

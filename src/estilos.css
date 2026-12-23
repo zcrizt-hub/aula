@@ -262,7 +262,7 @@ a.tarjeta:hover, button.tarjeta:hover { border-color: var(--borde-fuerte); }
 .boton-mas { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--principal); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 12px rgba(15, 118, 110, .3); flex-shrink: 0; }
 .boton-mas:hover { background: var(--principal-oscuro); }
 .boton-mas:disabled { background: var(--gris); box-shadow: none; }
-main.cuerpo.cuadros { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+main.cuerpo.cuadros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
 .cuadro-clase { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--blanco); border: 1px solid var(--borde); text-decoration: none; color: inherit; padding: 0; text-align: left; width: 100%; font-size: inherit; }
 .cuadro-clase:hover { border-color: var(--borde-fuerte); box-shadow: 0 4px 14px rgba(19, 32, 31, .08); }
 .cuadro-clase .banda { position: relative; min-height: 104px; padding: 16px 72px 16px 16px; color: #fff; display: flex; flex-direction: column; gap: 4px; justify-content: flex-end; }
@@ -275,14 +275,14 @@ main.cuerpo.cuadros { display: grid; grid-template-columns: minmax(0, 1fr); gap:
 .estado.ok { color: var(--texto); }
 .volver-clases { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: -8px 0 -6px -6px; padding: 0 8px 0 2px; border-radius: 8px; color: var(--suave); font-size: 14px; font-weight: 600; text-decoration: none; }
 .volver-clases:hover { background: var(--fondo); }
-@media (min-width: 560px) { main.cuerpo.cuadros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 560px) { main.cuerpo.cuadros { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } }
 @media (min-width: 720px) {
   .cab-inicio { padding-left: max(24px, calc((100% - 860px) / 2)); padding-right: max(24px, calc((100% - 860px) / 2)); }
   main.cuerpo.cuadros { max-width: 860px; }
   .cab-clase { flex-wrap: wrap; }
   .cab-clase .fila-arriba { flex-basis: 100%; }
 }
-@media (min-width: 1100px) { main.cuerpo.cuadros { max-width: 960px; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { main.cuerpo.cuadros { max-width: 1040px; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---- Actividades con texto/foto, revisado, limpieza ---- */
 .cab-clase .fila-arriba { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -306,3 +306,19 @@ main.cuerpo.cuadros { display: grid; grid-template-columns: minmax(0, 1fr); gap:
 .sello-revisado { font-size: 12px; font-weight: 700; color: var(--principal-oscuro); background: var(--principal-tinte); padding: 4px 8px; border-radius: 999px; }
 .privacidad { margin: 0; font-size: 13px; line-height: 1.45; color: var(--suave); text-align: center; max-width: 360px; align-self: center; }
 button.volver-clases { border: 1px solid var(--borde); background: var(--blanco); cursor: pointer; padding: 0 10px; }
+
+/* Cuadros de verdad (2 por fila en el teléfono) */
+.cuadro-clase { aspect-ratio: 1 / 1; }
+.cuadro-clase .banda { flex: 1; min-height: 0; padding: 12px; justify-content: flex-end; }
+.cuadro-clase .nom { font-size: 17px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cuadro-clase .sub { font-size: 12px; }
+.cuadro-clase .letra { right: 10px; top: 10px; width: 36px; height: 36px; font-size: 17px; }
+.pie-cuadro { padding: 8px 12px; min-height: 0; }
+.pie-cuadro .estado { font-size: 12.5px; line-height: 1.3; }
+@media (min-width: 560px) { .cuadro-clase .nom { font-size: 19px; } .cuadro-clase .banda { padding: 14px; } }
+.buscador { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border: 1.5px solid var(--borde-fuerte); border-radius: 999px; background: var(--blanco); color: var(--suave); }
+.buscador:focus-within { border-color: var(--principal); }
+.buscador input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 16px; color: var(--texto); height: 100%; }
+.sin-resultados { grid-column: 1 / -1; margin: 8px 0; text-align: center; color: var(--suave); font-size: 15px; }
+.boton-puntos { width: 44px; height: 44px; margin: -8px -10px -6px 0; border: 0; border-radius: 50%; background: none; color: var(--texto); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.boton-puntos:hover { background: var(--fondo); }
