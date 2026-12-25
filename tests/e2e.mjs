@@ -247,7 +247,7 @@ await profe.getByRole('button', { name: 'Guardar cambios' }).click();
 await profe.getByText('Cambios guardados').waitFor();
 await profe.getByRole('tab', { name: /Faltan/ }).waitFor();
 await profe.getByRole('button', { name: 'Volver a la clase' }).click();
-await profe.getByRole('button', { name: 'Seleccionar' }).waitFor();
+await profe.getByRole('link', { name: 'Nueva actividad' }).waitFor();
 await profe.getByText('Un enlace no abre').waitFor({ state: 'detached' });
 
 // Mis clases (cuadros): crear otra con el botón +
@@ -287,7 +287,8 @@ await profe.keyboard.press('Escape');
 await profe.getByRole('dialog').waitFor({ state: 'detached' });
 
 // Seleccionar y eliminar una tarea ya entregada (con foto)
-await profe.getByRole('button', { name: 'Seleccionar' }).click();
+await profe.getByRole('button', { name: 'Ajustes de la clase' }).click();
+await profe.getByRole('button', { name: 'Elegir actividades para eliminar' }).click();
 await profe.getByRole('checkbox', { name: /Problemas de repaso/ }).click();
 await foto(profe, 'seleccionar-para-eliminar');
 await profe.getByRole('button', { name: 'Eliminar (1)' }).click();
@@ -304,6 +305,13 @@ const quedan = await profe.evaluate(async () => {
 });
 console.log('Carpetas de fotos que quedan en la clase:', quedan);
 
+// Mantener presionada (o clic derecho) una actividad también la elige
+await profe.locator('a.tarjeta', { hasText: 'Copiar la pizarra' }).click({ button: 'right' });
+await profe.getByText('1 elegida').waitFor();
+await foto(profe, 'elegir-presionando');
+await profe.getByRole('button', { name: 'Terminar de elegir' }).click();
+await profe.getByText('1 elegida').waitFor({ state: 'detached' });
+
 // Limpieza: una tarea vencida hace más de 3 semanas
 await profe.evaluate(async () => {
   const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
@@ -315,6 +323,7 @@ await profe.reload();
 await profe.getByText('1 actividad vieja').waitFor();
 await foto(profe, 'limpiar-viejas');
 await profe.getByRole('button', { name: 'Limpiar' }).click();
+await foto(profe, 'limpiar-elegidas');
 await profe.getByRole('button', { name: 'Eliminar (1)' }).click();
 await profe.getByRole('button', { name: 'Sí, eliminar' }).click();
 await profe.getByText('Actividad eliminada').waitFor();
@@ -330,7 +339,7 @@ await profe.getByRole('button', { name: 'Sí, eliminar la clase' }).click();
 await profe.getByText('Clase «Inglés básico» eliminada').waitFor();
 await profe.locator('.cuadro-clase', { hasText: 'Inglés básico' }).waitFor({ state: 'detached' });
 await profe.locator('.cuadro-clase', { hasText: 'Matemáticas' }).click();
-await profe.getByRole('button', { name: 'Seleccionar' }).waitFor();
+await profe.getByRole('link', { name: 'Nueva actividad' }).waitFor();
 
 // Profe sin internet
 await profeCtx.setOffline(true);

@@ -168,14 +168,21 @@ export function InicioProfe() {
   const clases = st.datos.filter((c) => coincide(c.nombre, busca));
   const offline = !!st.guardadoEn || !enLineaAhora;
   const salir = async () => { await sb.auth.signOut(); localStorage.clear(); ir('/'); };
+  const [menu, setMenu] = useState(false);
   return html`<div class="pantalla">
     <header class="cab-inicio">
       <img src="./icono.svg" alt="" width="36" height="36" class="logo-chico" />
       <h1>Mis clases</h1>
-      ${offline
-        ? html`<button class="boton-mas" disabled aria-label="Crear clase: necesitas internet">${I.mas({ size: 26 })}</button>`
-        : html`<a class="boton-mas" href="#/profe/nueva" aria-label="Crear una clase nueva" title="Crear una clase nueva">${I.mas({ size: 26 })}</a>`}
+      <button class="boton-puntos" aria-label="Más opciones" aria-haspopup="menu" aria-expanded=${menu ? 'true' : 'false'} onClick=${() => setMenu(!menu)}>${I.puntos()}</button>
+      ${menu && html`<button class="menu-fondo" aria-label="Cerrar menú" onClick=${() => setMenu(false)}></button>
+        <div class="menu" role="menu">
+          <a role="menuitem" href="#/profe/nueva">${I.mas({ size: 18 })} Crear clase</a>
+          <button role="menuitem" onClick=${salir}>Cerrar sesión</button>
+        </div>`}
     </header>
+    ${offline
+      ? html`<button class="boton-mas flotante" disabled aria-label="Crear clase: necesitas internet">${I.mas({ size: 28 })}</button>`
+      : html`<a class="boton-mas flotante" href="#/profe/nueva" aria-label="Crear una clase nueva" title="Crear una clase nueva">${I.mas({ size: 28 })}</a>`}
     ${offline && html`<${SinRed} guardadoEn=${st.guardadoEn} texto="Para crear clases, espera a tener conexión." />`}
     <main class="cuerpo cuadros">
       <${Buscador} valor=${busca} cambiar=${setBusca} />
@@ -199,7 +206,6 @@ export function InicioProfe() {
           </span>
         </a>`;
       })}
-      <button class="enlace-texto" style="grid-column:1/-1;justify-self:center;color:#4B5A58" onClick=${salir}>Cerrar sesión</button>
     </main>
   </div>`;
 }
@@ -227,6 +233,7 @@ export function MiClase({ id }) {
   const [borrando, setBorrando] = useState(false);
   const [verVencidas, setVerVencidas] = useState(false);
   const revisados = useRef(false);
+  const presion = useRef({ t: null, hecho: false });
 
   useEffect(() => { revisados.current = false; }, [id]);
 
@@ -302,6 +309,16 @@ export function MiClase({ id }) {
     } finally { setBorrando(false); }
   };
 
+  const empezarPresion = (iid) => {
+    clearTimeout(presion.current.t);
+    presion.current.hecho = false;
+    presion.current.t = setTimeout(() => {
+      presion.current.hecho = true;
+      navigator.vibrate?.(30);
+      setSeleccionando(true); setElegidos([iid]);
+    }, 550);
+  };
+  const cortarPresion = () => clearTimeout(presion.current.t);
   const tarjeta = (i) => {
     const esTarea = i.tipo === 'tarea';
     const n = porItem[i.id] || 0, r = porRevisar[i.id] || 0;
@@ -322,13 +339,21 @@ export function MiClase({ id }) {
         <span class="casilla" aria-hidden="true">${sel && I.ok({ size: 16, stroke: '#fff' })}</span>${cuerpo}
       </button>`;
     }
-    return html`<a key=${i.id} class=${'tarjeta' + (i.problema ? ' roto' : '')} href=${esTarea ? `#/profe/t/${i.id}` : `#/profe/c/${id}/actividad/${i.id}`}>
+    return html`<a key=${i.id} class=${'tarjeta' + (i.problema ? ' roto' : '')} href=${esTarea ? `#/profe/t/${i.id}` : `#/profe/c/${id}/actividad/${i.id}`}
+      onPointerDown=${() => !offline && empezarPresion(i.id)} onPointerUp=${cortarPresion} onPointerLeave=${cortarPresion} onPointerCancel=${cortarPresion}
+      onContextMenu=${(e) => { if (!offline) { e.preventDefault(); cortarPresion(); setSeleccionando(true); setElegidos((x) => (x.includes(i.id) ? x : [...x, i.id])); } }}
+      onClick=${(e) => { if (presion.current.hecho) { e.preventDefault(); presion.current.hecho = false; } }}>
       ${cuerpo}${I.sig()}
     </a>`;
   };
   const vencidasVisibles = verVencidas ? vencidas : vencidas.slice(0, 2);
 
   return html`<div class="pantalla" style=${estiloClase(clase.color)}>
+    ${seleccionando && html`<div class="barra-seleccion" role="toolbar" aria-label="Elegir actividades">
+      <button class="boton-puntos" aria-label="Terminar de elegir" onClick=${salirSeleccion}>${I.cerrar()}</button>
+      <span class="n">${elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'elegida' : 'elegidas'}` : 'Toca las que quieres eliminar'}</span>
+      <button class="btn-chico borde" onClick=${() => { setElegidos(elegidos.length === items.length ? [] : items.map((i) => i.id)); setVerVencidas(true); }}>${elegidos.length === items.length ? 'Ninguna' : 'Todas'}</button>
+    </div>`}
     <header class="cab-clase">
       <div class="fila-arriba">
         <a class="volver-clases" href="#/profe">${I.atras({ size: 18 })} Mis clases</a>
@@ -380,17 +405,7 @@ export function MiClase({ id }) {
         <a class="btn whatsapp" style="max-width:320px" href=${whatsapp(mensajeCodigo(clase))} target="_blank" rel="noopener">${I.whatsapp()} Enviar código por WhatsApp</a>
       </div>`}
 
-      ${items.length > 0 && !offline && html`<div class="barra-lista">
-        <span class="ayuda">${seleccionando
-          ? (elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'elegida' : 'elegidas'}` : 'Toca las que quieres eliminar')
-          : totalRevisar ? html`<b class="por-revisar">${totalRevisar} ${totalRevisar === 1 ? 'entrega' : 'entregas'} por revisar</b>` : `${items.length} ${items.length === 1 ? 'actividad' : 'actividades'}`}</span>
-        ${seleccionando
-          ? html`<span style="display:flex;gap:6px">
-              <button class="btn-chico borde" onClick=${() => { setElegidos(elegidos.length === items.length ? [] : items.map((i) => i.id)); setVerVencidas(true); }}>${elegidos.length === items.length ? 'Ninguna' : 'Todas'}</button>
-              <button class="btn-chico borde" onClick=${salirSeleccion}>Listo</button>
-            </span>`
-          : html`<button class="btn-chico borde" onClick=${() => setSeleccionando(true)}>Seleccionar</button>`}
-      </div>`}
+      ${!seleccionando && !offline && totalRevisar > 0 && html`<span class="ayuda" style="margin:0 4px"><b class="por-revisar">${totalRevisar} ${totalRevisar === 1 ? 'entrega' : 'entregas'} por revisar</b></span>`}
 
       ${activas.length > 0 && html`<h2 class="seccion-titulo">Tareas por entregar</h2>`}
       ${activas.map(tarjeta)}
@@ -410,11 +425,12 @@ export function MiClase({ id }) {
     </footer>
 
     ${confirmar && html`<${ConfirmarEliminar} items=${items.filter((i) => elegidos.includes(i.id))} porItem=${porItem} ocupado=${borrando} cancelar=${() => setConfirmar(false)} confirmar=${borrar} />`}
-    ${hoja && html`<${HojaAjustes} clase=${clase} items=${items} entregas=${entregas.length} alumnos=${aceptados.length} cerrar=${() => setHoja(false)} cambiarColor=${cambiarColor} />`}
+    ${hoja && html`<${HojaAjustes} clase=${clase} items=${items} entregas=${entregas.length} alumnos=${aceptados.length} cerrar=${() => setHoja(false)} cambiarColor=${cambiarColor}
+      elegir=${items.length && !offline ? () => { setHoja(false); setSeleccionando(true); } : null} />`}
   </div>`;
 }
 
-function HojaAjustes({ clase, items, entregas, alumnos, cerrar, cambiarColor }) {
+function HojaAjustes({ clase, items, entregas, alumnos, cerrar, cambiarColor, elegir }) {
   const [confirmar, setConfirmar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
@@ -451,6 +467,8 @@ function HojaAjustes({ clase, items, entregas, alumnos, cerrar, cambiarColor }) 
         </div>
       </div>
       <a class="btn whatsapp" style="margin-top:6px;min-height:52px;font-size:16px" href=${whatsapp(mensajeCodigo(clase))} target="_blank" rel="noopener">${I.whatsapp()} Enviar código por WhatsApp</a>
+      ${elegir && html`<button class="btn secundario" style="min-height:52px;font-size:16px" onClick=${elegir}>Elegir actividades para eliminar</button>
+        <span class="ayuda" style="text-align:center;margin-top:-4px">También puedes mantener presionada una actividad.</span>`}
       <button class="btn secundario" style="min-height:52px;font-size:16px;border-color:#C2410C;color:#9A3412" onClick=${() => setConfirmar(true)}>Eliminar esta clase</button>
       <span class="ayuda" style="text-align:center">Útil al terminar el curso: borra todo y libera espacio.</span>
       <button class="enlace-texto" style="align-self:center" onClick=${cerrar}>Cerrar</button>

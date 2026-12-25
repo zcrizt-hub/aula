@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin internet. Los datos de Supabase no pasan por aquí:
 // la app guarda la última lista por su cuenta.
-const CACHE = 'aula-v5';
+const CACHE = 'aula-v6';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icono.svg'])).then(() => self.skipWaiting()));
 });
